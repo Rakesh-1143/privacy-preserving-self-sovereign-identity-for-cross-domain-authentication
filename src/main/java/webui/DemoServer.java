@@ -30,7 +30,8 @@ import com.sun.net.httpserver.HttpServer;
  *
  * API (JSON): POST /api/{disims|ppssi}/step/{n} with {"disclose":["degree",...]},
  * POST /api/{disims|ppssi}/reset, POST /api/reset, GET /api/state.
- * "Try it yourself": POST /api/try/issue, POST /api/try/verify, POST /api/try/reset (see {@link TryItLab}).
+ * "Try it yourself": POST /api/try/issue, POST /api/try/verify, POST /api/try/photo (certificate picture check),
+ * POST /api/try/revoke, POST /api/try/reset (see {@link TryItLab}).
  */
 public class DemoServer {
 
@@ -86,6 +87,8 @@ public class DemoServer {
                 out = switch (p[3]) {
                     case "issue" -> lab.issue(in);
                     case "verify" -> lab.verify(in);
+                    case "photo" -> lab.verifyPhoto(in);
+                    case "revoke" -> lab.revoke(in);
                     case "reset" -> {
                         lab.reset();
                         yield new JSONObject().put("ok", true);

@@ -124,7 +124,7 @@ the DisIMS experiment, add a `sepolia` network to `hardhat.config.js`, deploy th
 funded account keys in the properties file as `account.0.privateKey` ... `account.9.privateKey`
 (keep that file out of Git; it is already in `.gitignore`).
 
-### 5. Web page for the review: DisIMS and PPSSI-CDA side by side
+### 5. Web interface (dashboard)
 
 ```bash
 mvn -U compile exec:java -Dexec.mainClass=webui.DemoServer
@@ -132,51 +132,59 @@ mvn -U compile exec:java -Dexec.mainClass=webui.DemoServer
 
 Then open http://localhost:8080 in a browser (to use another port: `-Dexec.args=9090`). Stop it with Ctrl+C.
 
-The page tells the same story on both sides in 12 numbered steps: JNTUA (college) issues a degree to
-the student, and SBI bank (finance domain) checks it. Each step runs the real Java code when you press
-its button: the left card calls the original DisIMS algorithms (Setup, CKeyGen, UKeyGen, Issue,
-UserVerify, Show, Check, MintVerify), the right card calls the PPSSI-CDA roles. Every card shows the
-answer the code gave (TRUE / FALSE / ACCEPTED / REJECTED), what the bank sees and what stays hidden,
-each verification check, and how many milliseconds each operation took. A table at the bottom fills in
-as you go and lists where DisIMS falls short (cross-domain checks, replay, fake issuers, revocation).
+A dashboard with a sidebar and 7 pages (Back / Next, the sidebar, or the arrow keys). It shows only the
+proposed PPSSI-CDA work; the original DisIMS algorithms still run underneath.
 
-- Tick the boxes at the top to choose which attributes the bank asks for (step 4 uses them).
-- **Run next step** runs one row on both sides, **Run all steps** plays the whole story, **Reset** starts again.
+| Page | What it shows | Code that runs |
+|---|---|---|
+| 1. Overview | live counters (domains, certificates, verifications, threats blocked, revoked) and the six features | |
+| 2. Network | education, finance and healthcare domains, DIDs and the trust rule | `PPSSIScenario` steps 1-2 |
+| 3. Issue | the college signs a student's details: W3C VC + certificate image (PNG) | `TryItLab.issue`, `CertificateImage` |
+| 4. Verify | the student picks what to share; SBI (finance) verifies across domains | `TryItLab.verify`, `Verifier` |
+| 5. Photo check | upload a certificate image: **VALID**, **TAMPERED** (edited area boxed in red), **FAKE**, **UNTRUSTED ISSUER** | `TryItLab.verifyPhoto` |
+| 6. Security | privacy, attack and revocation tests; revoke your own certificate and re-check it (**REVOKED**) | steps 3-12, `TryItLab.revoke` |
+| 7. Results | every feature with PASS / FAIL from the code's own answers | |
+
+Screenshots of every page are in `docs/screenshots/`.
+
+#### How the certificate photo check works
+
+When the college issues a degree, `CertificateImage` draws the certificate (1200 x 850 PNG) and hides the
+complete signed W3C Verifiable Credential in the lowest bit of each colour of the **security strip** at the
+bottom (compressed, with a CRC). When a picture is uploaded, the bank:
+
+1. reads the hidden credential from the strip. None found (any other picture, a JPEG or screenshot copy,
+   a painted-over strip) means **FAKE**;
+2. lets the student's wallet present it and runs the real PPSSI-CDA verifier: DisIMS Check of the
+   college's signature, accreditation and cross-domain trust (**UNTRUSTED ISSUER** for the fake university),
+   and the revocation registry (**REVOKED**);
+3. draws the certificate again from the signed values and compares it with the upload pixel by pixel.
+   Any name, roll number, degree or year painted over in an image editor gives **TAMPERED**, and the changed
+   area is boxed in red with the field's name.
+
+Page 6 has a "make a forged copy" tool that paints a new value over one field of the picture, like editing it
+in Paint, so the TAMPERED case can be shown without another program. Limit: the check works on the PNG
+file as issued (or edited); a camera photo of a printed certificate loses the hidden data and is reported as FAKE.
+
+API: `POST /api/try/issue`, `/api/try/verify`, `/api/try/photo` (`{"image":"data:image/png;base64,..."}`),
+`/api/try/revoke` (`{"credentialId":...,"by":"issuer"|"holder"}`), `/api/try/reset`; the scenario steps are
+`POST /api/ppssi/step/{n}`.
+
 - **College logo:** put your logo as `logo.png` (or `logo.jpg` / `logo.svg`) next to `pom.xml` and reload the page.
-  Until then the header shows a dashed placeholder.
-- The page uses plain HTML, CSS and JavaScript (`src/main/resources/webui/`) served by the JDK's built-in
-  HTTP server (`src/main/java/webui/`), so it needs no extra libraries, no internet and no Node.js.
+- The page uses plain HTML, CSS and JavaScript (`src/main/resources/webui/index.html`, `wizard.js`, `wizard.css`)
+  served by the JDK's built-in HTTP server, so it needs no extra libraries, no internet and no Node.js.
 - PPSSI-CDA runs on the in-memory ledger here, which enforces the same rules as the smart contracts.
   To show the real Ethereum transactions, use the console demo in section 4.
-- `docs/web-demo-snapshot.html` is a saved copy of the page after "Run all steps"; it opens in any browser
-  without the server (its buttons do nothing).
-- `mvn test` includes `WebDemoTest`, which runs all 12 steps of both sides and checks every answer.
-
-#### "Try it yourself" tab
-
-The second tab at the top of the page lets you issue and check a certificate yourself:
-
-1. **College:** type a student's name, roll number, degree and graduation year, choose the issuer
-   (JNTUA, accredited, or Fake University, not accredited) and press **Sign and issue certificate**.
-   The issuer runs DisIMS Issue and the signed W3C Verifiable Credential appears in the student's wallet
-   (the wallet runs DisIMS UserVerify).
-2. **Wallet:** change any value in the credential (for example the graduation year), or press
-   **Restore original**.
-3. **Bank:** tick which fields to share and press **Send to bank and verify**. The wallet makes a real
-   selective-disclosure presentation for SBI bank, the edits are written into it, and the PPSSI-CDA
-   cross-domain verifier decides: **VALID** (green), **TAMPERED** (red, DisIMS Check fails) or
-   **UNTRUSTED ISSUER** (red, the fake university is not accredited). An edited field that is not shared
-   never reaches the bank, so tick it to see the change caught.
-
-Code: `src/main/java/webui/TryItLab.java` (API: `POST /api/try/issue`, `POST /api/try/verify`, `POST /api/try/reset`).
-
+- The earlier side-by-side comparison page (DisIMS next to PPSSI-CDA) is still available at
+  http://localhost:8080/compare.html, but it is not linked from the new interface.
 
 ## Test results (this build)
 
-- Java: 29 tests pass (`mvn test`): 4 check the original DisIMS algorithms and the new context
-  binding, 20 cover the cross-domain features and attacks, 4 run the web page's 12 steps on both
-  sides, its server and the "Try it yourself" issue / verify / tamper / fake-issuer cases, plus the
-  original placeholder test.
+- Java: 32 tests pass (`mvn test`): 4 check the original DisIMS algorithms and the new context
+  binding, 20 cover the cross-domain features and attacks, 4 run the 12 scenario steps, the server and
+  the issue / verify / tamper / fake-issuer cases, 3 cover the certificate photo check (genuine, edited,
+  unsigned, JPEG copy, fake university, issuer revocation, holder "lost" report), plus the original
+  placeholder test.
 - Solidity: 10 tests pass (`npx hardhat test`).
 - The 13-step demo passes both on the in-memory ledger and on a local Hardhat chain with the real
   contracts. Typical timings here: Show about 120 ms, full cross-domain verification about 90 ms
@@ -193,10 +201,12 @@ src/main/java/PPSSI/
   ledger/   Ledger interface, InMemoryLedger (simulation), EthereumLedger (web3j)
   roles/    Consortium, DomainAuthority, Issuer, Holder (wallet), Verifier, VerificationResult
   demo/     PPSSIDemo
-src/main/java/webui/             DemoServer (JDK HTTP server), DisIMSScenario, PPSSIScenario, TryItLab
-src/main/resources/webui/        index.html, style.css, app.js (the review web page)
+src/main/java/webui/             DemoServer (JDK HTTP server), PPSSIScenario, TryItLab, CertificateImage,
+                                 DisIMSScenario (used by compare.html)
+src/main/resources/webui/        index.html, wizard.js, wizard.css (dashboard), style.css,
+                                 compare.html + app.js (earlier side-by-side page)
 src/test/java/PPSSI/             DisIMSCompatibilityTest, CrossDomainTest
-src/test/java/webui/             WebDemoTest
+src/test/java/webui/             WebDemoTest, CertificatePhotoTest
 contracts/contracts/             DIDRegistry.sol, TrustRegistry.sol, RevocationRegistry.sol
 contracts/test/                  Hardhat tests
 contracts/scripts/deploy.js      deploys the registries, writes ppssi-eth.properties
