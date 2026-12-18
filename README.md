@@ -203,7 +203,7 @@ src/main/java/PPSSI/
   demo/     PPSSIDemo
 src/main/java/webui/             DemoServer (JDK HTTP server), PPSSIScenario, TryItLab, CertificateImage,
                                  DisIMSScenario (used by compare.html)
-src/main/resources/webui/        index.html, wizard.js, wizard.css (10-page interface), style.css,
+src/main/resources/webui/        index.html, wizard.js, wizard.css (dashboard), style.css,
                                  compare.html + app.js (earlier side-by-side page)
 src/test/java/PPSSI/             DisIMSCompatibilityTest, CrossDomainTest
 src/test/java/webui/             WebDemoTest, CertificatePhotoTest
