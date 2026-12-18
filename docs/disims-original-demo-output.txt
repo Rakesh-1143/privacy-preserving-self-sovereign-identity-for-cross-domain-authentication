@@ -1,0 +1,16 @@
+# Output of the ORIGINAL DisIMS demo (src/main/java/DisIMS/DisIMS.java), run unchanged from the main branch (commit 68d2b53)
+# Command: mvn -q compile exec:java -Dexec.mainClass=DisIMS.DisIMS   (run on 2026-12-18)
+
+=== CA Key Generation === 
+=== User Key Generation === 
+=== Issue === 
+=== UserVerify === 
+=== UserVerify Result: true === 
+Encoding Objects to JSON Strings
+Decoding JSON Strings to Objects
+=== Check === 
+=== Check Result: true === 
+Encoding Objects to JSON Strings
+Decoding JSON Strings to Objects
+=== MintVerify === 
+=== MintVerify Result: true === 

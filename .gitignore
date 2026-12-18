@@ -4,3 +4,7 @@ contracts/artifacts/
 contracts/cache/
 ppssi-eth.properties
 *.properties.local
+node_modules/
+.env
+.env.*
+*.env

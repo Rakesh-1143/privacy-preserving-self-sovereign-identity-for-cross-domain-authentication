@@ -1,7 +1,7 @@
 # PPSSI-CDA: Privacy-Preserving Self-Sovereign Identity for Cross-Domain Authentication
 
 This repository extends the **DisIMS** code (Li et al., *DisIMS: A Distributed Identity Management
-System via Blockchain*, IEEE TDSC 2026, original code `disims-dac/dac`) with the proposed
+System via Blockchain*, IEEE TDSC 2026, original code [github.com/disims-dac/dac](https://github.com/disims-dac/dac)) with the proposed
 **cross-domain** features. DisIMS works inside one system; PPSSI-CDA lets a certificate issued by an
 organisation in one domain (for example a university) be verified and trusted by an organisation in
 another domain (for example a bank), while the user still reveals only what is needed.
@@ -204,3 +204,10 @@ docs/                            sample demo output, web page snapshot, original
 
 The original setup guide (Fabric and Ethereum experiments) is kept in
 `docs/DisIMS-original-README.md`.
+
+## Credits
+
+The base code (package `DisIMS`, `Fabric-Java`, `DisIMS.sol`, `RefLib`, `params`) is from
+[github.com/disims-dac/dac](https://github.com/disims-dac/dac), the code of *DisIMS: A Distributed
+Identity Management System via Blockchain* (IEEE TDSC 2026). All credit for DisIMS goes to its authors.
+The upstream repository has no LICENSE file, so no licence is added or changed here.
