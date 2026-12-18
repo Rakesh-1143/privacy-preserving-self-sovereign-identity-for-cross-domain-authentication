@@ -1,57 +1,173 @@
-## Getting Started
+# PPSSI-CDA: Privacy-Preserving Self-Sovereign Identity for Cross-Domain Authentication
 
-## IDE and Tools
-1. [Visual Code](https://code.visualstudio.com/). Install the Extension Pack for Java which contains the Maven plugin [here](https://code.visualstudio.com/docs/java/java-build).
-2. [Maven 3.9.6](https://maven.apache.org/download.cgi) (Remember to set PATH)
-3. [Hyperledger Fabric v2.5](https://hyperledger-fabric.readthedocs.io/en/release-2.5/)
+This repository extends the **DisIMS** code (Li et al., *DisIMS: A Distributed Identity Management
+System via Blockchain*, IEEE TDSC 2026, original code `disims-dac/dac`) with the proposed
+**cross-domain** features. DisIMS works inside one system; PPSSI-CDA lets a certificate issued by an
+organisation in one domain (for example a university) be verified and trusted by an organisation in
+another domain (for example a bank), while the user still reveals only what is needed.
 
-## Setup 
+The original DisIMS code is kept as it was (package `DisIMS`, `Fabric-Java`, `DisIMS.sol`); every
+change to it is an additive overload, so its own demo and experiments behave exactly as before.
+The proposed work lives in the new package `src/main/java/PPSSI` and the new `contracts/` folder.
 
-### Running in a Standalone Java Program
-1. Open the downloaded project directory in Visual Studio Code.
-2. It should fetch most of the dependencies, except the JPBC libary. Import them manually:
-    * In `RefLib`, there are totally four .jar
-    * For each of the .jar in RefLib, install it into the local respository by issuing the following command
-    ```bash
-    mvn install:install-file -Dfile=<path-to-file> -DgroupId=<group-id> -DartifactId=<artifact-id> -Dversion=<version> 
-    ```
-    For example, refer to pom.xml, one dependency is
-    ```xml
-    <dependency>
-      <groupId>gas.dia.unisa.it</groupId>
-      <artifactId>jna</artifactId>
-      <version>3.2.5</version>
-    </dependency>
-    ```
-    The command is:
-    ```bash
-    mvn install:install-file -Dfile=<path-to-file> -DgroupId="gas.dia.unisa.it" -DartifactId="jna" -Dversion="3.2.5"
-    ```
-    * If the import is successful, there will be no compilation error for the Java sources.
+## How the proposed system maps to the code
 
-#### The main program
+| Proposed feature (abstract / slide 6) | What was built | Where |
+|---|---|---|
+| A certificate from one organisation can be checked by any other organisation | Cross-domain verifier that uses only public, on-chain data: issuer DID, domain parameters, trust rules, revocation list | `PPSSI/roles/Verifier.java`, `PPSSI/did/DIDResolver.java` |
+| Common digital ID formats every organisation can read | W3C **DIDs** (`did:ppssi:<domain>:<org>`) with DID Core documents, and W3C **Verifiable Credentials / Presentations** (data model v1.1) that carry the DisIMS credential and proof | `PPSSI/did/*`, `PPSSI/vc/VCFormat.java`, `Issuer.java`, `Holder.java`, `contracts/DIDRegistry.sol` |
+| A method to verify certificates between organisations | On-chain **Trust Registry**: a consortium admits domains, each domain authority accredits its issuers per credential type, and each domain decides which credential types it accepts from which other domain | `contracts/TrustRegistry.sol`, `PPSSI/roles/DomainAuthority.java`, `Consortium.java` |
+| Privacy tools keep user data secret | DisIMS selective disclosure (hidden attributes never leave the wallet), a **new pseudonym for every presentation** (unlinkable), **per-credential holder keys** derived from one master secret (no shared key across organisations), and **presentations bound to the verifier's DID and a one-time nonce** (cannot be replayed or forwarded) | `Holder.java`, `CredentialPI.show/check(..., context)` |
+| Smart contracts quickly cancel lost or wrong certificates | On-chain **Revocation Registry**: the issuer revokes a wrong certificate, the holder reports a lost one (with a proof that it owns it). Verifiers run the DisIMS `Revoke` test, so certificates that are not revoked stay unlinkable | `contracts/RevocationRegistry.sol`, `Issuer.revoke`, `Holder.reportLost`, `Verifier` step 6 |
 
-`src\main\java\DisIMS\DisIMS.java` contains the main() method to test the entire flow of the DisIMS scheme.
+## Architecture
 
-### Running in Hyperleger Fabric
-1. Set up a test network. [Guidelines](https://hyperledger-fabric.readthedocs.io/en/release-2.5/install.html). The network should contain two endorsing peers, one orderer and one CA, by issuing `./network.sh up createChannel -ca`
-2. Open the downloaded project directory in Visual Studio Code.
-3. Overwrite the folder "fabric-samples/asset-transfer-basic/chaincode-java" by "Fabric-Java/chaincode-java".
-4. Overwrite the folder "fabric-samples/asset-transfer-basic/application-java" by "Fabric-Java/application-java".
-5. Deploy the chaincode, "fabric-samples/asset-transfer-basic/chaincode-java".
-6. After chaincode is deployed successfully, copy the curve property file to the chaincode container.
-7. Run the Java program "fabric-samples/asset-transfer-basic/application-java/src/main/java/application/java/App.java". (Uncommment Lines 57 and 58 for admin enrolment and user registration for the first run)
+```
+            Consortium (governance)                      Ethereum smart contracts
+                    |  admits domains                  +---------------------------+
+   +----------------+-----------------+                | DIDRegistry   (W3C DIDs)  |
+   |                |                 |                | TrustRegistry (who trusts |
+education        finance          healthcare           |                whom)      |
+authority        authority        authority            | RevocationRegistry        |
+ (Setup: g,w,v,h,u per domain, published as DID doc)   +---------------------------+
+   |  accredits                         ^   publish / resolve / revoke   ^
+   v                                    |                                |
+ JNTUA (issuer) --- W3C VC (DisIMS credential) --> Student wallet (holder)
+                                                         |  W3C VP: only "degree", fresh pseudonym,
+                                                         v  bound to bank DID + nonce
+                                              SBI bank (verifier, finance domain)
+```
 
-### Running in Ethereum
-1. If the smart contract file is changed, use the following command in the root folder to generate the new Java Wrapper.
-    ```bash
-    mvn web3j:generate-sources
-    ```
+### Protocol, step by step
 
-`src\main\java\DisIMS\DisIMSExperiment.java` contains the main() method to test the entire flow of the DAC scheme. Place the .properties file in the root directory, which is not uploaded to github for security purpose. It contains the private key of the testing Ethereum testnet (Sepolia) account.
+1. **Setup (per domain).** Each domain authority runs DisIMS `Setup` and publishes
+   `(curve, g, w, v, h, u)` in its DID document `did:ppssi:<domain>`. The consortium records the
+   authority's account in the TrustRegistry, so a verifier only accepts parameters published by the
+   admitted authority.
+2. **Issuer registration.** An organisation runs DisIMS `CKeyGen` and publishes its CA key
+   `Z = e(g,g)^alpha` in its DID document; its domain authority accredits it for credential types.
+3. **Issue.** The holder derives a fresh key `beta_c = H(master, issuer, nonce)` for this
+   credential and proves possession of it (Schnorr proof over the issuer's nonce). The issuer runs
+   DisIMS `Issue` on the attributes `_type`, `_expiry` and the claims, and returns a W3C VC. The
+   wallet checks it with DisIMS `UserVerify`.
+4. **Present.** The verifier asks for a credential type and the attributes it needs, with a
+   one-time nonce. The wallet runs DisIMS `Show` on just those attributes, with the Fiat-Shamir hash
+   bound to `(verifier DID, nonce)`, and returns a W3C VP.
+5. **Verify (any domain).** Format, binding and nonce, issuer DID and domain parameters,
+   accreditation and cross-domain trust, disclosure policy and expiry, DisIMS `Check`, and DisIMS
+   `Revoke` against the RevocationRegistry.
+6. **Revoke.** Wrong certificate: the issuer publishes that credential's key `pk_c`. Lost
+   certificate: the holder publishes `pk_c` with a Schnorr proof. A verifier rejects a presentation
+   when `e(pk_UA, g) = e(pk_c, W)` for a published key.
 
-## Pairing Library
+## Running it
 
-Java Pairing Based Cryptography Library (JPBC) is adopted [here](http://gas.dia.unisa.it/projects/jpbc/download.html). 
+Requirements: JDK 18 or newer, Maven 3.9, and Node.js 18 or newer for the contracts.
+Always run Java commands from the repository root, because the curve file is loaded from
+`params/curves/a.properties`.
 
+### 1. Install the JPBC jars once (same as DisIMS)
 
+```bash
+mvn install:install-file -Dfile=RefLib/jna-3.2.5.jar        -DgroupId=gas.dia.unisa.it -DartifactId=jna         -Dversion=3.2.5 -Dpackaging=jar
+mvn install:install-file -Dfile=RefLib/jpbc-api-2.0.0.jar    -DgroupId=gas.dia.unisa.it -DartifactId=jpbc-api    -Dversion=2.0.0 -Dpackaging=jar
+mvn install:install-file -Dfile=RefLib/jpbc-plaf-2.0.0.jar   -DgroupId=gas.dia.unisa.it -DartifactId=jpbc-plaf   -Dversion=2.0.0 -Dpackaging=jar
+mvn install:install-file -Dfile=RefLib/jpbc-crypto-2.0.0.jar -DgroupId=gas.dia.unisa.it -DartifactId=jpbc-crypto -Dversion=2.0.0 -Dpackaging=jar
+```
+
+### 2. Run the Java tests and the demo (simulated ledger, no blockchain needed)
+
+```bash
+mvn test
+mvn -q compile exec:java -Dexec.mainClass=PPSSI.demo.PPSSIDemo
+```
+
+The demo walks through three domains (education, finance, healthcare) and 13 steps: issuing a degree,
+a bank in another domain accepting it while seeing only the degree and year, unlinkable repeat
+presentations, replay and forwarding attempts, tampering, an untrusted domain, a fake university,
+issuer revocation of a wrong certificate, holder revocation of a lost certificate, and re-issue.
+A full sample run is in `docs/demo-output.txt`.
+
+The in-memory ledger (`PPSSI/ledger/InMemoryLedger.java`) enforces the same rules and error
+messages as the Solidity contracts, so the demo behaves the same with or without a chain.
+
+### 3. Run the smart contracts and their tests
+
+```bash
+cd contracts
+npm install
+npx hardhat test          # 10 contract tests
+```
+
+The Solidity compiler comes from the `solc` npm package, so compiling works offline.
+
+### 4. Run the whole demo on Ethereum (local Hardhat chain)
+
+```bash
+cd contracts
+npx hardhat node                                         # terminal 1, keep it running
+npx hardhat run scripts/deploy.js --network localhost    # terminal 2, writes ../ppssi-eth.properties
+cd ..
+mvn -q compile exec:java -Dexec.mainClass=PPSSI.demo.PPSSIDemo -Dexec.args=ppssi-eth.properties
+```
+
+Every DID registration, accreditation, trust rule and revocation is then a real transaction, and
+every lookup is a contract call through web3j (`PPSSI/ledger/EthereumLedger.java`). The local
+accounts written to `ppssi-eth.properties` are Hardhat's public test accounts. To use Sepolia, like
+the DisIMS experiment, add a `sepolia` network to `hardhat.config.js`, deploy there, and put your own
+funded account keys in the properties file as `account.0.privateKey` ... `account.9.privateKey`
+(keep that file out of Git; it is already in `.gitignore`).
+
+## Test results (this build)
+
+- Java: 25 tests pass (`mvn test`): 4 check the original DisIMS algorithms and the new context
+  binding, 20 cover the cross-domain features and attacks, plus the original placeholder test.
+- Solidity: 10 tests pass (`npx hardhat test`).
+- The 13-step demo passes both on the in-memory ledger and on a local Hardhat chain with the real
+  contracts. Typical timings here: Show about 120 ms, full cross-domain verification about 90 ms
+  (simulated ledger) or 140 ms (local chain).
+
+## Code layout
+
+```
+src/main/java/DisIMS/            original DisIMS code (small additive overloads, see below)
+src/main/java/PPSSI/
+  crypto/   Curve, DomainParameters (per-domain Setup), SchnorrProof, Codec
+  did/      DID syntax, W3C DID documents, DIDResolver
+  vc/       VCFormat: W3C VC/VP envelope, attribute encoding, presentation context
+  ledger/   Ledger interface, InMemoryLedger (simulation), EthereumLedger (web3j)
+  roles/    Consortium, DomainAuthority, Issuer, Holder (wallet), Verifier, VerificationResult
+  demo/     PPSSIDemo
+src/test/java/PPSSI/             DisIMSCompatibilityTest, CrossDomainTest
+contracts/contracts/             DIDRegistry.sol, TrustRegistry.sol, RevocationRegistry.sol
+contracts/test/                  Hardhat tests
+contracts/scripts/deploy.js      deploys the registries, writes ppssi-eth.properties
+docs/                            sample demo output, original DisIMS README
+```
+
+## Changes to the original DisIMS classes (all additive)
+
+- `UKey`: constructor from an existing secret `beta`, and `publicOnly(...)` for the issuer side.
+- `Credential`: `encodeToJSONString()` / `decodeFromJSONString()` so it can travel inside a W3C VC.
+- `CredentialPI`: `show(..., mpkCA, beta, ..., context)` and `check(..., context)`. With
+  `context == null` the proof is exactly the DisIMS proof; the old signatures call these with `null`.
+- `DisIMSUtiltities.bindContext(...)`: `f' = H(f || context)`.
+
+## Limitations and ideas for future work
+
+- Revocation check cost grows with the number of revoked keys of an issuer (one pairing per
+  entry). An accumulator-based non-revocation proof would make it constant.
+- A holder's lost-certificate report is accepted by the contract and its Schnorr proof is checked
+  by verifiers off-chain, because the EVM has no arithmetic for this pairing curve.
+- Governance is a single consortium account in this prototype; a multi-signature or DAO could
+  replace it. Threshold issuance as in Coconut (reference [5] in the slides) is not implemented.
+- The JSON-LD contexts are not fetched or canonicalised; the VC envelope follows the W3C data
+  model structure and the cryptographic proof is the DisIMS proof.
+- All domains share the type A curve used by DisIMS. The Hyperledger Fabric chaincode in
+  `Fabric-Java` is unchanged; the cross-domain registries are implemented for Ethereum.
+- This is a research prototype; the cryptography has not been independently reviewed.
+
+## Original DisIMS instructions
+
+The original setup guide (Fabric and Ethereum experiments) is kept in
+`docs/DisIMS-original-README.md`.

@@ -1,0 +1,6 @@
+target/
+contracts/node_modules/
+contracts/artifacts/
+contracts/cache/
+ppssi-eth.properties
+*.properties.local

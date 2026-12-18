@@ -16,6 +16,22 @@ public class UKey {
         this.g = g;
     }
 
+    // PPSSI-CDA: build a user key from an existing secret beta (e.g. derived per credential
+    // from the holder's master secret), so pk_U = g^beta for the issuing domain's generator g.
+    public UKey(Pairing pairing, Element g, Element beta) {
+        this.pairing = pairing;
+        this.g = g;
+        this.beta = beta.getImmutable();
+        this.pk_U = g.powZn(this.beta).getImmutable();
+    }
+
+    // PPSSI-CDA: the issuer only learns the holder's public key, never beta.
+    public static UKey publicOnly(Pairing pairing, Element g, Element pk_U) {
+        UKey k = new UKey(pairing, g);
+        k.pk_U = pk_U.getImmutable();
+        return k;
+    }
+
     public void genKeys() {
         beta = pairing.getZr().newRandomElement().getImmutable();
         pk_U = g.powZn(beta).getImmutable();

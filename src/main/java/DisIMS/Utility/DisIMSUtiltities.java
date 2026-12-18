@@ -145,6 +145,22 @@ public class DisIMSUtiltities {
         return pairing.getZr().newElementFromHash(hash, 0, hash.length).getImmutable();
     }
 
+    // PPSSI-CDA: f' = H(f || context). With context == null the original f is returned unchanged.
+    public static Element bindContext(Pairing pairing, Element f, byte[] context) {
+        if (context == null) {
+            return f;
+        }
+        byte[] fb = f.toBytes();
+        byte[] combined = new byte[fb.length + context.length];
+        System.arraycopy(fb, 0, combined, 0, fb.length);
+        System.arraycopy(context, 0, combined, fb.length, context.length);
+        Digest digest = new SHA256Digest();
+        digest.update(combined, 0, combined.length);
+        byte[] hash = new byte[digest.getDigestSize()];
+        digest.doFinal(hash, 0);
+        return pairing.getZr().newElementFromHash(hash, 0, hash.length).getImmutable();
+    }
+
     public static Element decodeStringToElement(String eString, Element e) {
         Element ee = e.duplicate();
         byte[] eBytes = Base64.getDecoder().decode(eString);

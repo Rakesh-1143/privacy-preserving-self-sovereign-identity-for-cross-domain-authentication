@@ -80,6 +80,29 @@ public class Credential {
 
     }
 
+    // PPSSI-CDA: JSON encoding so the credential can travel inside a W3C Verifiable Credential.
+    // Layout mirrors CredentialPI.encodeToJSONStrings(): [attributes, [c0, c1], c2, c3].
+    public String encodeToJSONString() {
+        org.json.JSONArray a = new org.json.JSONArray();
+        a.put(DisIMSUtiltities.encodeElementsToJSONString(attributes));
+        a.put(DisIMSUtiltities.encodeElementsToJSONString(new Element[] { c0, c1 }));
+        a.put(DisIMSUtiltities.encodeElementsToJSONString(c2));
+        a.put(DisIMSUtiltities.encodeElementsToJSONString(c3));
+        return a.toString();
+    }
+
+    public void decodeFromJSONString(String json) {
+        org.json.JSONArray a = new org.json.JSONArray(json);
+        Element zr = pairing.getZr().newElement();
+        Element g1 = pairing.getG1().newElement();
+        attributes = DisIMSUtiltities.decodeJSONStringToElements(a.getString(0), zr);
+        Element[] c01 = DisIMSUtiltities.decodeJSONStringToElements(a.getString(1), g1);
+        c0 = c01[0];
+        c1 = c01[1];
+        c2 = DisIMSUtiltities.decodeJSONStringToElements(a.getString(2), g1);
+        c3 = DisIMSUtiltities.decodeJSONStringToElements(a.getString(3), g1);
+    }
+
     public void generate(Element attr[], CAKey caKey, UKey uKey, Element g, Element w, Element v, Element h,
             Element u) {
         attributes = attr;

@@ -1,0 +1,109 @@
+Ledger: in-memory simulation of the PPSSI-CDA smart contracts
+
+=== 1. Consortium admits three domains; each runs DisIMS Setup and publishes its DID document ===
+  did:ppssi:education published with its own (g, w, v, h, u)
+  did:ppssi:finance published with its own (g, w, v, h, u)
+  did:ppssi:healthcare published with its own (g, w, v, h, u)
+
+=== 2. Organisations register DIDs (common ID format) and get accredited in their domain ===
+  issuers: did:ppssi:education:jntua, did:ppssi:healthcare:apollo, did:ppssi:education:fake-univ (not accredited)
+  verifiers: did:ppssi:finance:sbi-bank, did:ppssi:finance:hdfc-bank
+
+=== 3. Cross-domain trust rule: finance accepts DegreeCredential from education (not health data) ===
+  finance trusts education/DegreeCredential = true
+  finance trusts healthcare/MedicalFitnessCredential = false
+
+=== 4. JNTUA (education) issues a degree certificate to the student as a W3C VC ===
+  issued urn:uuid:1526b3c1-bbaa-41e1-9dec-5248f2beedd7 and checked with DisIMS UserVerify (291 ms)
+  VC envelope: type=["VerifiableCredential","DegreeCredential"], issuer=did:ppssi:education:jntua
+
+=== 5. Bank (finance domain) verifies the degree; only degree + year are disclosed ===
+  first presentation -> ACCEPTED
+    [ok]   format: W3C VC data model v1.1, proof DisIMSSelectiveDisclosureProof2026
+    [ok]   binding: bound to did:ppssi:finance:sbi-bank and single-use nonce 21bf9b2a462f9626c8b7ce0481b7ea93
+    [ok]   issuer DID: did:ppssi:education:jntua resolved; domain 'education' parameters resolved
+    [ok]   trust: did:ppssi:education:jntua accredited for DegreeCredential; 'finance' trusts 'education'
+    [ok]   disclosure: disclosed only [degree, graduationYear] (+ signed type and expiry 2031-12-18)
+    [ok]   DisIMS Check: issuer signature on disclosed attributes and holder ownership proven
+    [ok]   revocation: not revoked (0 revocation entries checked)
+    verifier learns: {degree=B.Tech CSE, graduationYear=2027} from did:ppssi:education:jntua
+  Show 122 ms, cross-domain verify 87 ms; name, roll number and CGPA stay hidden
+
+=== 6. Unlinkability: a second presentation uses a new pseudonym ===
+  pseudonym 1: ELz3A1iaLXc7dL7yK+SXRUAe...
+  pseudonym 2: MN+cO4tPUlrTuH4qSi7FRq9y...
+  same? false (accepted: true)
+
+=== 7. Replay protection ===
+  same presentation sent again to the bank -> REJECTED
+    [ok]   format: W3C VC data model v1.1, proof DisIMSSelectiveDisclosureProof2026
+    [FAIL] binding: unknown or already used nonce (replay)
+  bank's presentation forwarded to another bank -> REJECTED
+    [ok]   format: W3C VC data model v1.1, proof DisIMSSelectiveDisclosureProof2026
+    [FAIL] binding: presentation was made for did:ppssi:finance:sbi-bank, not for did:ppssi:finance:hdfc-bank
+
+=== 8. Tampering: holder changes the disclosed degree to PhD ===
+  altered presentation -> REJECTED
+    [ok]   format: W3C VC data model v1.1, proof DisIMSSelectiveDisclosureProof2026
+    [ok]   binding: bound to did:ppssi:finance:sbi-bank and single-use nonce 19fe3a05de7da6a24036ead7a8083cb0
+    [ok]   issuer DID: did:ppssi:education:jntua resolved; domain 'education' parameters resolved
+    [ok]   trust: did:ppssi:education:jntua accredited for DegreeCredential; 'finance' trusts 'education'
+    [ok]   disclosure: disclosed only [degree] (+ signed type and expiry 2031-12-18)
+    [FAIL] DisIMS Check: proof does not verify against the issuer key (forged or altered)
+
+=== 9. Untrusted cross-domain credential: medical certificate shown to the bank ===
+  medical certificate at bank -> REJECTED
+    [ok]   format: W3C VC data model v1.1, proof DisIMSSelectiveDisclosureProof2026
+    [ok]   binding: bound to did:ppssi:finance:sbi-bank and single-use nonce 3b0f72de1f1cf00727ad1d2db6eea3c0
+    [ok]   issuer DID: did:ppssi:healthcare:apollo resolved; domain 'healthcare' parameters resolved
+    [FAIL] trust: domain 'finance' does not accept MedicalFitnessCredential from domain 'healthcare'
+
+=== 10. Fake issuer: a registered but unaccredited university ===
+  fake degree -> REJECTED
+    [ok]   format: W3C VC data model v1.1, proof DisIMSSelectiveDisclosureProof2026
+    [ok]   binding: bound to did:ppssi:finance:sbi-bank and single-use nonce 22b7a297ca6ba68f1f936e78eab9323f
+    [ok]   issuer DID: did:ppssi:education:fake-univ resolved; domain 'education' parameters resolved
+    [FAIL] trust: did:ppssi:education:fake-univ is not an accredited issuer of DegreeCredential
+
+=== 11. Smart-contract revocation of a WRONG certificate by the issuer ===
+  before revocation -> ACCEPTED
+    [ok]   format: W3C VC data model v1.1, proof DisIMSSelectiveDisclosureProof2026
+    [ok]   binding: bound to did:ppssi:finance:sbi-bank and single-use nonce 2bc055293f59976e15354cca22bfca22
+    [ok]   issuer DID: did:ppssi:education:jntua resolved; domain 'education' parameters resolved
+    [ok]   trust: did:ppssi:education:jntua accredited for DegreeCredential; 'finance' trusts 'education'
+    [ok]   disclosure: disclosed only [degree] (+ signed type and expiry 2031-12-18)
+    [ok]   DisIMS Check: issuer signature on disclosed attributes and holder ownership proven
+    [ok]   revocation: not revoked (0 revocation entries checked)
+    verifier learns: {degree=B.Tech CSE} from did:ppssi:education:jntua
+  after JNTUA revoked it -> REJECTED
+    [ok]   format: W3C VC data model v1.1, proof DisIMSSelectiveDisclosureProof2026
+    [ok]   binding: bound to did:ppssi:finance:sbi-bank and single-use nonce 61a56b8a31cf109e45f92e9f43b8d3fc
+    [ok]   issuer DID: did:ppssi:education:jntua resolved; domain 'education' parameters resolved
+    [ok]   trust: did:ppssi:education:jntua accredited for DegreeCredential; 'finance' trusts 'education'
+    [ok]   disclosure: disclosed only [degree] (+ signed type and expiry 2031-12-18)
+    [ok]   DisIMS Check: issuer signature on disclosed attributes and holder ownership proven
+    [FAIL] revocation: credential was revoked by the issuer
+
+=== 12. Smart-contract revocation of a LOST certificate by the holder ===
+  lost degree used again -> REJECTED
+    [ok]   format: W3C VC data model v1.1, proof DisIMSSelectiveDisclosureProof2026
+    [ok]   binding: bound to did:ppssi:finance:sbi-bank and single-use nonce 4bad9510e7a5b68c40ea015ae9ca403e
+    [ok]   issuer DID: did:ppssi:education:jntua resolved; domain 'education' parameters resolved
+    [ok]   trust: did:ppssi:education:jntua accredited for DegreeCredential; 'finance' trusts 'education'
+    [ok]   disclosure: disclosed only [degree] (+ signed type and expiry 2031-12-18)
+    [ok]   DisIMS Check: issuer signature on disclosed attributes and holder ownership proven
+    [FAIL] revocation: credential was reported lost by its holder
+  revoking it twice is refused by the contract: RevocationRegistry: already revoked
+
+=== 13. Re-issue: JNTUA issues a fresh degree to the student, which verifies again ===
+  new degree -> ACCEPTED
+    [ok]   format: W3C VC data model v1.1, proof DisIMSSelectiveDisclosureProof2026
+    [ok]   binding: bound to did:ppssi:finance:sbi-bank and single-use nonce 5046f020b011de7e13eb55419cbac3db
+    [ok]   issuer DID: did:ppssi:education:jntua resolved; domain 'education' parameters resolved
+    [ok]   trust: did:ppssi:education:jntua accredited for DegreeCredential; 'finance' trusts 'education'
+    [ok]   disclosure: disclosed only [degree] (+ signed type and expiry 2031-12-18)
+    [ok]   DisIMS Check: issuer signature on disclosed attributes and holder ownership proven
+    [ok]   revocation: not revoked (2 revocation entries checked)
+    verifier learns: {degree=B.Tech CSE} from did:ppssi:education:jntua
+
+PPSSI-CDA demo finished.

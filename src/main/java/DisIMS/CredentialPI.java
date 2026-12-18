@@ -142,12 +142,21 @@ public class CredentialPI {
     // Return the credential user public key pk_U_A
     public Element show(Credential credential, Element attributesVer[], CAKey caKey, UKey uKey, Element g, Element w,
             Element v, Element h, Element u) {
+        return show(credential, attributesVer, caKey.getZ(), uKey.getBeta(), g, w, v, h, u, null);
+    }
+
+    // PPSSI-CDA: Show that only needs the CA public key Z (resolved from the issuer's DID
+    // document) and binds the proof to a presentation context (verifier DID + nonce) so a
+    // presentation captured by one organisation cannot be replayed to another.
+    // context == null gives exactly the original DisIMS proof.
+    public Element show(Credential credential, Element attributesVer[], Element mpkCA, Element betaU, Element g,
+            Element w, Element v, Element h, Element u, byte[] context) {
         Element attributes[] = credential.getAttributes();
         Element c0 = credential.getC0();
         Element c1 = credential.getC1();
         Element c2[] = credential.getC2();
         Element c3[] = credential.getC3();
-        Element mpk_CA = caKey.getZ();
+        Element mpk_CA = mpkCA;
         int noOfAttributes = attributes.length;
         int noOfAttributesVer = attributesVer.length;
 
@@ -179,7 +188,7 @@ public class CredentialPI {
                 attributeIndiceCounter++;
             }
         }
-        Element beta = uKey.getBeta();
+        Element beta = betaU;
         Element sk_U_A = beta.mul(t);
         Element pk_U_A = g.powZn(sk_U_A);
 
@@ -191,8 +200,10 @@ public class CredentialPI {
         E = mpk_CA.powZn(d);
 
         // Create the hash f
-        Element f = DisIMSUtiltities.generateZrFromShowAttributes(pairing, c0_prime, c1_prime, c2_prime, c3_prime, S, W,
-                X, Y, D, E, pk_U_A);
+        Element f = DisIMSUtiltities.bindContext(pairing,
+                DisIMSUtiltities.generateZrFromShowAttributes(pairing, c0_prime, c1_prime, c2_prime, c3_prime, S, W,
+                        X, Y, D, E, pk_U_A),
+                context);
         s = x.add(f.negate().mulZn(beta));
         o = d.add(f.negate().mulZn(sk_U_A));
 
@@ -202,6 +213,15 @@ public class CredentialPI {
 
     public boolean check(Element pk_U_A, Element mpk_CA, Element[] attributesVer, Element g, Element w,
             Element v, Element h, Element u) {
+        return check(pk_U_A, mpk_CA, attributesVer, g, w, v, h, u, null);
+    }
+
+    // PPSSI-CDA: context-bound Check (see show(..., context)).
+    public boolean check(Element pk_U_A, Element mpk_CA, Element[] attributesVer, Element g, Element w,
+            Element v, Element h, Element u, byte[] context) {
+        if (c2_prime == null || c2_prime.length == 0) {
+            return false;
+        }
 
         // Check
         // The number of attributes has to be equal to the number of c2_prime
@@ -210,8 +230,10 @@ public class CredentialPI {
         }
 
         // Reconstruct f
-        Element f = DisIMSUtiltities.generateZrFromShowAttributes(pairing, c0_prime, c1_prime, c2_prime, c3_prime, S, W,
-                X, Y, D, E, pk_U_A);
+        Element f = DisIMSUtiltities.bindContext(pairing,
+                DisIMSUtiltities.generateZrFromShowAttributes(pairing, c0_prime, c1_prime, c2_prime, c3_prime, S, W,
+                        X, Y, D, E, pk_U_A),
+                context);
 
         // Check Y
         Element LHS3 = S.powZn(s)
