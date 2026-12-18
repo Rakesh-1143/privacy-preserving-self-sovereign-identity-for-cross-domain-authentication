@@ -134,9 +134,9 @@ public final class CertificateImage {
         }
         g.setColor(Color.WHITE);
         g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 18));
-        g.drawString("SECURITY STRIP  \u2022  digitally signed W3C credential hidden in this area", 40, y0 + 42);
+        g.drawString("SECURED BY PPSSI-CDA", 40, y0 + 42);
         g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 14));
-        g.drawString("Upload this PNG to the verifier. Any change to the picture or to this strip is detected.", 40, y0 + 68);
+        g.drawString("Digitally signed W3C Verifiable Credential  \u2022  tamper-evident", 40, y0 + 68);
         g.dispose();
         return new Rendered(img, boxes);
     }

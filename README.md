@@ -124,7 +124,7 @@ the DisIMS experiment, add a `sepolia` network to `hardhat.config.js`, deploy th
 funded account keys in the properties file as `account.0.privateKey` ... `account.9.privateKey`
 (keep that file out of Git; it is already in `.gitignore`).
 
-### 5. Web interface: the proposed system in 10 pages
+### 5. Web interface (dashboard)
 
 ```bash
 mvn -U compile exec:java -Dexec.mainClass=webui.DemoServer
@@ -132,22 +132,18 @@ mvn -U compile exec:java -Dexec.mainClass=webui.DemoServer
 
 Then open http://localhost:8080 in a browser (to use another port: `-Dexec.args=9090`). Stop it with Ctrl+C.
 
-The page shows only the proposed work (PPSSI-CDA), one page after another, with **Back / Next**
-buttons, the numbered page bar at the top, or the arrow keys. The original DisIMS algorithms still run
-underneath (Setup, CKeyGen, Issue, UserVerify, Show, Check), they are just not shown as a separate system.
+A dashboard with a sidebar and 7 pages (Back / Next, the sidebar, or the arrow keys). It shows only the
+proposed PPSSI-CDA work; the original DisIMS algorithms still run underneath.
 
 | Page | What it shows | Code that runs |
 |---|---|---|
-| 1. Proposed system | the problem, the six proposed features, architecture diagram | |
-| 2. Domains and organisations | consortium admits domains, DIDs registered, trust rule set | `PPSSIScenario` steps 1-2 |
-| 3. College issues | type a student's details; signed W3C VC + **certificate picture (PNG)** | `TryItLab.issue`, `CertificateImage` |
-| 4. Student wallet | the signed credential; choose which fields to share | |
-| 5. Bank verifies | SBI (finance domain) checks it across domains, sees only the chosen fields | `TryItLab.verify`, `Verifier` |
-| 6. Photo check | upload a certificate picture: **VALID**, **TAMPERED** (changed area boxed in red), **FAKE** or **UNTRUSTED ISSUER** | `TryItLab.verifyPhoto` |
-| 7. Privacy | unlinkable visits (new pseudonym), each domain decides whom it trusts | steps 3-6 |
-| 8. Attacks stopped | replay / forwarding, altered degree, fake university | steps 7-9 |
-| 9. Cancel certificates | issuer revocation, holder "lost" report, re-issue; cancel your own certificate and check its picture again (**REVOKED**) | steps 10-12, `TryItLab.revoke` |
-| 10. Results | table of every proposed feature with the code's own answer and timings | |
+| 1. Overview | live counters (domains, certificates, verifications, threats blocked, revoked) and the six features | |
+| 2. Network | education, finance and healthcare domains, DIDs and the trust rule | `PPSSIScenario` steps 1-2 |
+| 3. Issue | the college signs a student's details: W3C VC + certificate image (PNG) | `TryItLab.issue`, `CertificateImage` |
+| 4. Verify | the student picks what to share; SBI (finance) verifies across domains | `TryItLab.verify`, `Verifier` |
+| 5. Photo check | upload a certificate image: **VALID**, **TAMPERED** (edited area boxed in red), **FAKE**, **UNTRUSTED ISSUER** | `TryItLab.verifyPhoto` |
+| 6. Security | privacy, attack and revocation tests; revoke your own certificate and re-check it (**REVOKED**) | steps 3-12, `TryItLab.revoke` |
+| 7. Results | every feature with PASS / FAIL from the code's own answers | |
 
 Screenshots of every page are in `docs/screenshots/`.
 
