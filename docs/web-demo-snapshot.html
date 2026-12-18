@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PPSSI-CDA vs DisIMS: live demo</title>
+<style>
+:root {
+  --navy: #0b2545;
+  --navy-2: #13315c;
+  --blue: #1f5fa8;
+  --ink: #1b2430;
+  --muted: #5d6b7c;
+  --line: #d6dde6;
+  --bg: #f4f6f9;
+  --white: #ffffff;
+  --red: #b3261e;
+  --amber: #9a6700;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  font-size: 15px;
+}
+
+/* ---------- header ---------- */
+.top {
+  display: flex; align-items: center; gap: 24px;
+  background: var(--navy); color: var(--white);
+  padding: 20px 40px;
+}
+.logo-slot { width: 84px; height: 84px; flex: none; }
+.logo-slot img { width: 84px; height: 84px; object-fit: contain; background: var(--white); border-radius: 8px; display: none; }
+.logo-slot.has-logo img { display: block; }
+.logo-slot.has-logo .logo-placeholder { display: none; }
+.logo-placeholder {
+  width: 84px; height: 84px; border: 2px dashed rgba(255,255,255,.55); border-radius: 8px;
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  font-size: 12px; color: rgba(255,255,255,.75); line-height: 1.3;
+}
+.titles h1 { margin: 0; font-size: 30px; letter-spacing: .5px; }
+.subtitle { margin: 2px 0 6px; font-size: 16px; color: #c9d6e8; }
+.tagline { margin: 0; font-size: 13px; color: #9fb3cc; max-width: 900px; }
+
+/* ---------- roles ---------- */
+.roles {
+  display: flex; align-items: center; justify-content: center; gap: 18px;
+  background: var(--white); border-bottom: 1px solid var(--line); padding: 14px 20px;
+}
+.role {
+  display: flex; align-items: center; gap: 10px; padding: 8px 16px;
+  border: 1px solid var(--line); border-radius: 10px; min-width: 230px;
+  transition: all .25s;
+}
+.role b { display: block; color: var(--navy); }
+.role small { color: var(--muted); }
+.role.active { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(31,95,168,.18); background: #f0f5fc; }
+.arrow { color: var(--muted); font-size: 20px; }
+.icon { display: inline-flex; width: 40px; height: 40px; color: var(--navy); }
+.icon svg { width: 100%; height: 100%; }
+.icon.sm { width: 22px; height: 22px; }
+
+/* ---------- controls ---------- */
+.controls {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  max-width: 1400px; margin: 18px auto 0; padding: 12px 20px;
+  background: var(--white); border: 1px solid var(--line); border-radius: 10px;
+}
+.disclose { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.disclose .label { font-weight: 600; color: var(--navy); }
+.disclose label { cursor: pointer; }
+.buttons { display: flex; gap: 8px; }
+button {
+  font: inherit; padding: 8px 16px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--navy); background: var(--white); color: var(--navy);
+}
+button.primary { background: var(--navy); color: var(--white); }
+button.ghost { border-color: var(--line); color: var(--muted); }
+button:disabled { opacity: .4; cursor: default; }
+button.small { padding: 4px 12px; font-size: 13px; }
+
+/* ---------- system headers ---------- */
+.systems {
+  display: grid; grid-template-columns: 1fr 64px 1fr;
+  max-width: 1400px; margin: 18px auto 0; padding: 0 20px;
+}
+.sys-head { background: var(--navy-2); color: var(--white); border-radius: 10px 10px 0 0; padding: 14px 18px; }
+.sys-head.disims { background: #4a5568; }
+.sys-head h2 { margin: 0 0 4px; font-size: 18px; }
+.sys-head p { margin: 0; font-size: 13px; color: #dde5ef; }
+.total { margin-top: 8px; font-size: 13px; font-weight: 600; color: #ffffff; }
+
+/* ---------- flow ---------- */
+.flow { max-width: 1400px; margin: 0 auto; padding: 0 20px 10px; }
+.row { display: grid; grid-template-columns: 1fr 64px 1fr; position: relative; }
+.row-title {
+  grid-column: 1 / 4; display: flex; align-items: center; gap: 10px;
+  padding: 18px 0 8px; color: var(--muted);
+}
+.row-title h3 { margin: 0; font-size: 16px; color: var(--muted); font-weight: 600; }
+.row-title .who { display: flex; align-items: center; gap: 4px; margin-left: 6px; color: var(--muted); }
+.row-title .who .icon { color: var(--muted); }
+.row-title .row-run { margin-left: auto; }
+.gutter { position: relative; display: flex; justify-content: center; }
+.gutter::before {
+  content: ""; position: absolute; top: -48px; bottom: -8px; width: 3px; background: var(--line);
+}
+.num {
+  position: relative; z-index: 1; width: 40px; height: 40px; border-radius: 50%;
+  background: var(--white); border: 3px solid var(--line); color: var(--muted);
+  display: flex; align-items: center; justify-content: center; font-weight: 700; margin-top: 8px;
+}
+.row.done .gutter::before { background: var(--navy); }
+.row.done .num { border-color: var(--navy); background: var(--navy); color: var(--white); }
+.row.done .row-title h3, .row.active .row-title h3 { color: var(--navy); }
+.row.active .num { border-color: var(--blue); color: var(--blue); box-shadow: 0 0 0 6px rgba(31,95,168,.18); }
+
+.card {
+  background: var(--white); border: 1px solid var(--line); border-radius: 10px;
+  padding: 14px 16px; min-height: 76px; opacity: .55; transition: all .3s;
+  border-left: 5px solid var(--line);
+}
+.card.ready { opacity: 1; }
+.card.running { opacity: 1; border-color: var(--blue); box-shadow: 0 0 0 4px rgba(31,95,168,.15); }
+.card.done { opacity: 1; }
+.card.a-ok { border-left-color: var(--navy); }
+.card.a-weak { border-left-color: var(--red); }
+.card.a-limit { border-left-color: var(--amber); }
+.card.a-info { border-left-color: #8fa3bb; }
+.card.error { border-left-color: var(--red); }
+.card .waiting { color: var(--muted); font-size: 13px; display: flex; align-items: center; justify-content: space-between; }
+
+.head-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.verdict { font-weight: 700; font-size: 12px; padding: 3px 9px; border-radius: 5px; letter-spacing: .4px; }
+.verdict.a-ok { background: var(--navy); color: var(--white); }
+.verdict.a-info { background: #e6ecf3; color: var(--navy); }
+.verdict.a-weak { background: var(--red); color: var(--white); }
+.verdict.a-limit { background: var(--amber); color: var(--white); }
+.tag { font-size: 12px; color: var(--muted); }
+.tag.a-weak { color: var(--red); font-weight: 600; }
+.tag.a-limit { color: var(--amber); font-weight: 600; }
+.ms { margin-left: auto; font-size: 12px; color: var(--navy); font-weight: 600; font-variant-numeric: tabular-nums; }
+.summary-line { font-weight: 600; margin: 4px 0 6px; }
+.lines { margin: 0; padding-left: 18px; color: #36414f; font-size: 13px; }
+.lines li { margin: 2px 0; word-break: break-word; }
+.sees { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+.sees h4 { margin: 0 0 4px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+.chip { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 12px; margin: 2px 4px 2px 0; }
+.chip.seen { background: #e3ecf8; color: var(--navy); }
+.chip.hidden { background: #eef0f3; color: var(--muted); }
+.checks { list-style: none; padding: 0; margin: 8px 0 0; font-size: 13px; }
+.checks li { padding: 2px 0; }
+.checks .ok { color: var(--navy); font-weight: 700; }
+.checks .bad { color: var(--red); font-weight: 700; }
+.checks .name { font-weight: 600; }
+.timings { font-size: 12px; color: var(--muted); margin-top: 6px; }
+details { margin-top: 8px; font-size: 12px; }
+details pre { background: #f6f8fb; border: 1px solid var(--line); border-radius: 6px; padding: 8px; overflow: auto; max-height: 260px; }
+.err { color: var(--red); font-size: 13px; }
+
+/* ---------- summary ---------- */
+.summary { max-width: 1400px; margin: 22px auto; padding: 18px 20px; background: var(--white); border: 1px solid var(--line); border-radius: 10px; }
+.summary h2 { margin: 0; font-size: 18px; color: var(--navy); }
+.summary .hint { margin: 2px 0 10px; color: var(--muted); font-size: 13px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+th { color: var(--navy); background: #f0f3f7; }
+td.yes { color: var(--navy); font-weight: 700; }
+td.no { color: var(--red); font-weight: 700; }
+td.part { color: var(--amber); font-weight: 700; }
+td.pending { color: #a3afbd; }
+
+footer { text-align: center; color: var(--muted); font-size: 12px; padding: 10px 20px 30px; }
+
+@media (max-width: 900px) {
+  .top { padding: 16px; }
+  .roles { flex-wrap: wrap; }
+  .arrow { display: none; }
+  .systems, .row { grid-template-columns: 1fr 40px 1fr; }
+  .sees { grid-template-columns: 1fr; }
+}
+
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="logo-slot" id="logoSlot">
+    <img id="logo" alt="College logo">
+    <div class="logo-placeholder" id="logoPlaceholder">College<br>logo</div>
+  </div>
+  <div class="titles">
+    <h1>PPSSI-CDA</h1>
+    <p class="subtitle">Privacy-Preserving Self-Sovereign Identity for Cross-Domain Authentication</p>
+    <p class="tagline">Live demo: the existing work (DisIMS) and the proposed work (PPSSI-CDA) run the same story, side by side. Every result on this page comes from the real Java code.</p>
+  <p class="tagline">Saved copy of the page after 'Run all steps' (buttons do nothing here). Start the server to run it live.</p></div>
+</header>
+
+<section class="roles" aria-label="Roles in the story">
+  <div class="role" data-role="college"><span class="icon" data-icon="college"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 1 8.5 12 14l9-4.5V16h2V8.5L12 3z"></path><path d="M5 12.2V16c0 1.9 3.1 3.5 7 3.5s7-1.6 7-3.5v-3.8l-7 3.5-7-3.5z"></path></svg></span><div><b>College</b><small>JNTUA, issues the degree</small></div></div>
+  <div class="arrow">→</div>
+  <div class="role" data-role="student"><span class="icon" data-icon="student"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7.5" r="4"></circle><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5H4z"></path></svg></span><div><b>Student</b><small>Asha, keeps it in a wallet</small></div></div>
+  <div class="arrow">→</div>
+  <div class="role" data-role="bank"><span class="icon" data-icon="bank"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 2 7v2h20V7L12 2z"></path><path d="M4 10h3v8H4zm6.5 0h3v8h-3zM17 10h3v8h-3zM2 19h20v3H2z"></path></svg></span><div><b>Bank</b><small>SBI, checks it (finance domain)</small></div></div>
+</section>
+
+<section class="controls">
+  <div class="disclose">
+    <span class="label">What the bank asks to see:</span>
+    <label><input type="checkbox" value="name"> name</label>
+    <label><input type="checkbox" value="rollNumber"> roll number</label>
+    <label><input type="checkbox" value="degree" checked=""> degree</label>
+    <label><input type="checkbox" value="cgpa"> CGPA</label>
+    <label><input type="checkbox" value="graduationYear" checked=""> graduation year</label>
+  </div>
+  <div class="buttons">
+    <button id="btnNext" class="primary" disabled="">Run next step</button>
+    <button id="btnAll" disabled="">Run all steps</button>
+    <button id="btnReset" class="ghost" disabled="">Reset</button>
+  </div>
+</section>
+
+<section class="systems">
+  <div class="sys-head disims">
+    <h2>Existing work: DisIMS</h2>
+    <p>One identity system for everybody. No DIDs, no trust rules between domains, no revocation in its code, and a proof can be sent again to any verifier.</p>
+    <div class="total" id="totalDisims">Total time: 1849.9 ms</div>
+  </div>
+  <div class="sys-gap"></div>
+  <div class="sys-head ppssi">
+    <h2>Proposed work: PPSSI-CDA</h2>
+    <p>Many domains (education, finance, healthcare). W3C DIDs and Verifiable Credentials, on-chain trust and revocation registries, proofs bound to one bank and one nonce.</p>
+    <div class="total" id="totalPpssi">Total time: 3025.4 ms</div>
+  </div>
+</section>
+
+<main id="flow" class="flow"><div class="row done" id="row-1">
+      <div class="row-title"><h3>Step 1. Set up the system</h3><span class="who"></span>
+        <button class="small row-run" data-step="1" disabled="">Run on both</button></div>
+      <div class="card done a-info" id="disims-1"><div class="head-line"><span class="verdict a-info">DONE</span>
+    <span class="tag a-info">Setup</span><span class="ms">9.2 ms</span></div>
+    <div class="summary-line">One DisIMS system is set up for everybody.</div><ul class="lines"><li>Setup made one set of public parameters (g, w, v, h, u) for the whole system.</li><li>g = 56706cc53cd9ae31...</li><li>Every university, student and bank must use this same set. There is no idea of separate domains.</li></ul><div class="timings">DisIMS Setup: 9.2 ms</div></div>
+      <div class="gutter"><div class="num">1</div></div>
+      <div class="card done a-info" id="ppssi-1"><div class="head-line"><span class="verdict a-info">DONE</span>
+    <span class="tag a-info">Setup</span><span class="ms">27.0 ms</span></div>
+    <div class="summary-line">The consortium admits 3 domains; each runs DisIMS Setup and publishes a DID document.</div><ul class="lines"><li>did:ppssi:education published with its own (g, w, v, h, u)</li><li>did:ppssi:finance published with its own (g, w, v, h, u)</li><li>did:ppssi:healthcare published with its own (g, w, v, h, u)</li><li>Any organisation in any domain can look these parameters up on the ledger.</li></ul><div class="timings">Setup of 3 domains + publish: 27 ms</div></div></div><div class="row done" id="row-2">
+      <div class="row-title"><h3>Step 2. Register organisations and keys</h3><span class="who"><span class="icon sm"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 1 8.5 12 14l9-4.5V16h2V8.5L12 3z"></path><path d="M5 12.2V16c0 1.9 3.1 3.5 7 3.5s7-1.6 7-3.5v-3.8l-7 3.5-7-3.5z"></path></svg></span><span class="arr">→</span><span class="icon sm"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 2 7v2h20V7L12 2z"></path><path d="M4 10h3v8H4zm6.5 0h3v8h-3zM17 10h3v8h-3zM2 19h20v3H2z"></path></svg></span></span>
+        <button class="small row-run" data-step="2" disabled="">Run on both</button></div>
+      <div class="card done a-info" id="disims-2"><div class="head-line"><span class="verdict a-info">DONE</span>
+    <span class="tag a-info">Setup</span><span class="ms">21.8 ms</span></div>
+    <div class="summary-line">JNTUA (CA) and the student make their keys.</div><ul class="lines"><li>JNTUA's public key Z = 3d952818d1bed324...</li><li>Student's public key pk_U = 19dd0fe2cad4108e...</li><li>No DID, no public registry: a bank must get JNTUA's key Z from JNTUA directly.</li><li>The student uses one key for every certificate.</li></ul><div class="timings">CKeyGen (JNTUA): 8.2 ms · UKeyGen (student): 13.6 ms</div></div>
+      <div class="gutter"><div class="num">2</div></div>
+      <div class="card done a-info" id="ppssi-2"><div class="head-line"><span class="verdict a-info">DONE</span>
+    <span class="tag a-info">Setup</span><span class="ms">20.5 ms</span></div>
+    <div class="summary-line">Organisations get DIDs; JNTUA is accredited; finance trusts degrees from education.</div><ul class="lines"><li>Issuer: did:ppssi:education:jntua (accredited for DegreeCredential)</li><li>Issuer: did:ppssi:healthcare:apollo (accredited for MedicalFitnessCredential)</li><li>Issuer: did:ppssi:education:fake-univ (DID only, NOT accredited)</li><li>Banks: did:ppssi:finance:sbi-bank, did:ppssi:finance:hdfc-bank</li><li>Trust rule: finance accepts education/DegreeCredential = true</li><li>Trust rule: finance accepts healthcare/MedicalFitnessCredential = false</li></ul><div class="timings">DIDs + accreditation + trust rule: 20.5 ms</div></div></div><div class="row done" id="row-3">
+      <div class="row-title"><h3>Step 3. College issues the degree certificate</h3><span class="who"><span class="icon sm"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 1 8.5 12 14l9-4.5V16h2V8.5L12 3z"></path><path d="M5 12.2V16c0 1.9 3.1 3.5 7 3.5s7-1.6 7-3.5v-3.8l-7 3.5-7-3.5z"></path></svg></span><span class="arr">→</span><span class="icon sm"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7.5" r="4"></circle><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5H4z"></path></svg></span></span>
+        <button class="small row-run" data-step="3" disabled="">Run on both</button></div>
+      <div class="card done a-ok" id="disims-3"><div class="head-line"><span class="verdict a-ok">TRUE</span>
+    <span class="tag a-ok">Safe</span><span class="ms">289.8 ms</span></div>
+    <div class="summary-line">JNTUA issues the degree; the student's UserVerify says true.</div><ul class="lines"><li>Signed: Asha Reddy, 21001A0501, B.Tech CSE, 8.9, 2027</li><li>The credential holds only the attribute values: no standard format, no type, no expiry date, no issuer ID.</li></ul><div class="timings">Issue: 192.8 ms · UserVerify: 97 ms</div></div>
+      <div class="gutter"><div class="num">3</div></div>
+      <div class="card done a-ok" id="ppssi-3"><div class="head-line"><span class="verdict a-ok">TRUE</span>
+    <span class="tag a-ok">Safe</span><span class="ms">575.3 ms</span></div>
+    <div class="summary-line">JNTUA issues the degree as a W3C Verifiable Credential; the wallet's UserVerify says true.</div><ul class="lines"><li>Credential urn:uuid:0a27fdc5-4357-4e88-84f1-7712f2c797b2</li><li>The student uses a fresh key for this certificate (no shared key across organisations).</li></ul><div class="timings">Issue (with holder key proof): 449.3 ms · UserVerify in wallet: 126 ms</div><details><summary>W3C Verifiable Credential (proof shortened)</summary><pre>{
+  "credentialSubject": {
+    "name": "Asha Reddy",
+    "rollNumber": "21001A0501",
+    "degree": "B.Tech CSE",
+    "graduationYear": "2027",
+    "cgpa": "8.9"
+  },
+  "id": "urn:uuid:0a27fdc5-4357-4e88-84f1-7712f2c797b2",
+  "proof": {
+    "proofValue": "(DisIMS credential, 3080 characters)",
+    "type": "DisIMSAnonymousCredential2026"
+  },
+  "type": [
+    "VerifiableCredential",
+    "DegreeCredential"
+  ],
+  "@context": [
+    "https://www.w3.org/2018/credentials/v1",
+    {"@vocab": "urn:ppssi-cda:vocab#"}
+  ],
+  "issuer": "did:ppssi:education:jntua",
+  "expirationDate": "2031-12-18T23:59:59Z",
+  "credentialStatus": {
+    "statusPurpose": "revocation",
+    "id": "did:ppssi:education:jntua#revocation",
+    "type": "PPSSIRevocationRegistry2026"
+  }
+}</pre></details></div></div><div class="row done" id="row-4">
+      <div class="row-title"><h3>Step 4. Bank checks the degree, seeing only what it asked for</h3><span class="who"><span class="icon sm"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7.5" r="4"></circle><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5H4z"></path></svg></span><span class="arr">→</span><span class="icon sm"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 2 7v2h20V7L12 2z"></path><path d="M4 10h3v8H4zm6.5 0h3v8h-3zM17 10h3v8h-3zM2 19h20v3H2z"></path></svg></span></span>
+        <button class="small row-run" data-step="4" disabled="">Run on both</button></div>
+      <div class="card done a-ok" id="disims-4"><div class="head-line"><span class="verdict a-ok">TRUE</span>
+    <span class="tag a-ok">Safe</span><span class="ms">261.9 ms</span></div>
+    <div class="summary-line">Check says true, but only inside the university's own DisIMS system.</div><div class="sees"><div><h4>Bank sees</h4><span class="chip seen">degree: B.Tech CSE</span><span class="chip seen">graduationYear: 2027</span></div><div><h4>Hidden from bank</h4><span class="chip hidden">name</span><span class="chip hidden">rollNumber</span><span class="chip hidden">cgpa</span></div></div><ul class="lines"><li>Works only because the bank uses JNTUA's own system parameters and was handed JNTUA's key Z.</li></ul><div class="timings">Show (student): 150.4 ms · Check (bank): 111.5 ms</div></div>
+      <div class="gutter"><div class="num">4</div></div>
+      <div class="card done a-ok" id="ppssi-4"><div class="head-line"><span class="verdict a-ok">ACCEPTED</span>
+    <span class="tag a-ok">Safe</span><span class="ms">349.2 ms</span></div>
+    <div class="summary-line">SBI bank (finance domain) verifies a degree from the education domain: accepted.</div><div class="sees"><div><h4>Bank sees</h4><span class="chip seen">degree: B.Tech CSE</span><span class="chip seen">graduationYear: 2027</span></div><div><h4>Hidden from bank</h4><span class="chip hidden">name</span><span class="chip hidden">rollNumber</span><span class="chip hidden">cgpa</span></div></div><ul class="lines"><li>The bank also learns the issuer did:ppssi:education:jntua and that the degree is not expired.</li></ul><ul class="checks"><li><span class="ok">✓</span>
+      <span class="name">format</span>: W3C VC data model v1.1, proof DisIMSSelectiveDisclosureProof2026</li><li><span class="ok">✓</span>
+      <span class="name">binding</span>: bound to did:ppssi:finance:sbi-bank and single-use nonce 78b0a10e5da2276c294c70acdd17e9c3</li><li><span class="ok">✓</span>
+      <span class="name">issuer DID</span>: did:ppssi:education:jntua resolved; domain 'education' parameters resolved</li><li><span class="ok">✓</span>
+      <span class="name">trust</span>: did:ppssi:education:jntua accredited for DegreeCredential; 'finance' trusts 'education'</li><li><span class="ok">✓</span>
+      <span class="name">disclosure</span>: disclosed only [degree, graduationYear] (+ signed type and expiry 2031-12-18)</li><li><span class="ok">✓</span>
+      <span class="name">DisIMS Check</span>: issuer signature on disclosed attributes and holder ownership proven</li><li><span class="ok">✓</span>
+      <span class="name">revocation</span>: not revoked (0 revocation entries checked)</li></ul><div class="timings">Show (wallet): 181.2 ms · Cross-domain verify (bank): 168 ms</div></div></div><div class="row done" id="row-5">
+      <div class="row-title"><h3>Step 5. Student visits the bank again (can the visits be linked?)</h3><span class="who"><span class="icon sm"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7.5" r="4"></circle><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5H4z"></path></svg></span><span class="arr">→</span><span class="icon sm"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 2 7v2h20V7L12 2z"></path><path d="M4 10h3v8H4zm6.5 0h3v8h-3zM17 10h3v8h-3zM2 19h20v3H2z"></path></svg></span></span>
+        <button class="small row-run" data-step="5" disabled="">Run on both</button></div>
+      <div class="card done a-ok" id="disims-5"><div class="head-line"><span class="verdict a-ok">NEW PSEUDONYM</span>
+    <span class="tag a-ok">Safe</span><span class="ms">285.3 ms</span></div>
+    <div class="summary-line">A second Show gives a different pseudonym (Check true).</div><ul class="lines"><li>pseudonym 1 = 99d71fbad26487c5...</li><li>pseudonym 2 = 8a24ffbd3351b721...</li><li>Same? false. DisIMS already gives this unlinkability.</li><li>MintVerify (DisIMS batch check of both proofs): true</li></ul><div class="timings">Show: 132.6 ms · MintVerify (2 proofs): 152.7 ms</div></div>
+      <div class="gutter"><div class="num">5</div></div>
+      <div class="card done a-ok" id="ppssi-5"><div class="head-line"><span class="verdict a-ok">NEW PSEUDONYM</span>
+    <span class="tag a-ok">Safe</span><span class="ms">374.9 ms</span></div>
+    <div class="summary-line">A second presentation uses a new pseudonym (accepted: true).</div><ul class="lines"><li>pseudonym 1 = Yz77iFB/ODqZlHpflC97...</li><li>pseudonym 2 = nG4t2ahR1OjaHR9duyCx...</li><li>Same? false. The bank cannot link the two visits.</li></ul><div class="timings">Show + verify: 374.9 ms</div></div></div><div class="row done" id="row-6">
+      <div class="row-title"><h3>Step 6. Cross-domain check: a bank outside the college's system</h3><span class="who"><span class="icon sm"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7.5" r="4"></circle><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5H4z"></path></svg></span><span class="arr">→</span><span class="icon sm"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 2 7v2h20V7L12 2z"></path><path d="M4 10h3v8H4zm6.5 0h3v8h-3zM17 10h3v8h-3zM2 19h20v3H2z"></path></svg></span></span>
+        <button class="small row-run" data-step="6" disabled="">Run on both</button></div>
+      <div class="card done a-limit" id="disims-6"><div class="head-line"><span class="verdict a-limit">FALSE</span>
+    <span class="tag a-limit">Limitation</span><span class="ms">15.8 ms</span></div>
+    <div class="summary-line">A bank in another domain (its own DisIMS system) cannot verify the degree: Check says false.</div><ul class="lines"><li>The finance domain ran its own Setup, so its (g, w, v, h, u) differ from education's.</li><li>DisIMS has no DID documents to look up the education system's parameters,</li><li>and no trust rules that say which domains or certificate types a bank accepts.</li></ul><div class="timings">Check with the bank's own parameters: 15.8 ms</div></div>
+      <div class="gutter"><div class="num">6</div></div>
+      <div class="card done a-ok" id="ppssi-6"><div class="head-line"><span class="verdict a-ok">REJECTED</span>
+    <span class="tag a-ok">Safe</span><span class="ms">193.6 ms</span></div>
+    <div class="summary-line">Cross-domain trust rules work: the bank accepted the education degree in step 4, and here refuses a health certificate it does not trust.</div><ul class="lines"><li>The bank looked up the education domain's parameters from its DID document (step 4).</li><li>A valid medical certificate from Apollo (healthcare) is refused, because finance has no trust rule for it.</li></ul><ul class="checks"><li><span class="ok">✓</span>
+      <span class="name">format</span>: W3C VC data model v1.1, proof DisIMSSelectiveDisclosureProof2026</li><li><span class="ok">✓</span>
+      <span class="name">binding</span>: bound to did:ppssi:finance:sbi-bank and single-use nonce 919e552ed1e695e25bede9075afa9f3a</li><li><span class="ok">✓</span>
+      <span class="name">issuer DID</span>: did:ppssi:healthcare:apollo resolved; domain 'healthcare' parameters resolved</li><li><span class="bad">✗</span>
+      <span class="name">trust</span>: domain 'finance' does not accept MedicalFitnessCredential from domain 'healthcare'</li></ul><div class="timings">Show + verify: 193.6 ms</div></div></div><div class="row done" id="row-7">
+      <div class="row-title"><h3>Step 7. Attack: an old proof is sent again or forwarded</h3><span class="who"><span class="icon sm"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 2 7v2h20V7L12 2z"></path><path d="M4 10h3v8H4zm6.5 0h3v8h-3zM17 10h3v8h-3zM2 19h20v3H2z"></path></svg></span></span>
+        <button class="small row-run" data-step="7" disabled="">Run on both</button></div>
+      <div class="card done a-weak" id="disims-7"><div class="head-line"><span class="verdict a-weak">TRUE</span>
+    <span class="tag a-weak">Weakness</span><span class="ms">103.5 ms</span></div>
+    <div class="summary-line">The old proof from step 4 is accepted again: replay works.</div><ul class="lines"><li>Same proof sent again to the bank: Check = true</li><li>Same proof forwarded to another bank: Check = true</li><li>The DisIMS proof is not tied to one bank or to a one-time number (nonce).</li></ul><div class="timings">Check (replayed proof): 103.5 ms</div></div>
+      <div class="gutter"><div class="num">7</div></div>
+      <div class="card done a-ok" id="ppssi-7"><div class="head-line"><span class="verdict a-ok">REJECTED</span>
+    <span class="tag a-ok">Safe</span><span class="ms">0.2 ms</span></div>
+    <div class="summary-line">Replay and forwarding are both refused.</div><ul class="lines"><li>Same presentation sent again to SBI: REJECTED (unknown or already used nonce (replay))</li><li>Forwarded by SBI to HDFC: REJECTED (presentation was made for did:ppssi:finance:sbi-bank, not for did:ppssi:finance:hdfc-bank)</li></ul><div class="timings">Verify (replayed): 0.2 ms</div></div></div><div class="row done" id="row-8">
+      <div class="row-title"><h3>Step 8. Attack: the degree is changed to PhD</h3><span class="who"><span class="icon sm"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7.5" r="4"></circle><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5H4z"></path></svg></span><span class="arr">→</span><span class="icon sm"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 2 7v2h20V7L12 2z"></path><path d="M4 10h3v8H4zm6.5 0h3v8h-3zM17 10h3v8h-3zM2 19h20v3H2z"></path></svg></span></span>
+        <button class="small row-run" data-step="8" disabled="">Run on both</button></div>
+      <div class="card done a-ok" id="disims-8"><div class="head-line"><span class="verdict a-ok">FALSE</span>
+    <span class="tag a-ok">Safe</span><span class="ms">89.3 ms</span></div>
+    <div class="summary-line">The degree is changed to PhD: Check says false.</div><ul class="lines"><li>DisIMS signatures catch the change. Both systems are equal here.</li></ul><div class="timings">Check (altered value): 89.3 ms</div></div>
+      <div class="gutter"><div class="num">8</div></div>
+      <div class="card done a-ok" id="ppssi-8"><div class="head-line"><span class="verdict a-ok">REJECTED</span>
+    <span class="tag a-ok">Safe</span><span class="ms">113.2 ms</span></div>
+    <div class="summary-line">The degree is changed to PhD: rejected.</div><ul class="checks"><li><span class="ok">✓</span>
+      <span class="name">format</span>: W3C VC data model v1.1, proof DisIMSSelectiveDisclosureProof2026</li><li><span class="ok">✓</span>
+      <span class="name">binding</span>: bound to did:ppssi:finance:sbi-bank and single-use nonce a75d4f209dc71ddddee49c44f3f61896</li><li><span class="ok">✓</span>
+      <span class="name">issuer DID</span>: did:ppssi:education:jntua resolved; domain 'education' parameters resolved</li><li><span class="ok">✓</span>
+      <span class="name">trust</span>: did:ppssi:education:jntua accredited for DegreeCredential; 'finance' trusts 'education'</li><li><span class="ok">✓</span>
+      <span class="name">disclosure</span>: disclosed only [degree] (+ signed type and expiry 2031-12-18)</li><li><span class="bad">✗</span>
+      <span class="name">DisIMS Check</span>: proof does not verify against the issuer key (forged or altered)</li></ul><div class="timings">Verify (altered): 113.2 ms</div></div></div><div class="row done" id="row-9">
+      <div class="row-title"><h3>Step 9. Attack: a fake university issues a degree</h3><span class="who"><span class="icon sm"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 1 8.5 12 14l9-4.5V16h2V8.5L12 3z"></path><path d="M5 12.2V16c0 1.9 3.1 3.5 7 3.5s7-1.6 7-3.5v-3.8l-7 3.5-7-3.5z"></path></svg></span><span class="arr">→</span><span class="icon sm"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 2 7v2h20V7L12 2z"></path><path d="M4 10h3v8H4zm6.5 0h3v8h-3zM17 10h3v8h-3zM2 19h20v3H2z"></path></svg></span></span>
+        <button class="small row-run" data-step="9" disabled="">Run on both</button></div>
+      <div class="card done a-weak" id="disims-9"><div class="head-line"><span class="verdict a-weak">TRUE</span>
+    <span class="tag a-weak">Weakness</span><span class="ms">85.5 ms</span></div>
+    <div class="summary-line">A fake university's degree passes Check (true) when the bank is given its key.</div><ul class="lines"><li>A fake university makes its own CA key and issues "B.Tech CSE".</li><li>DisIMS has no list of accredited issuers, so nothing tells the bank this CA is not real.</li></ul><div class="timings">Check (fake issuer): 85.5 ms</div></div>
+      <div class="gutter"><div class="num">9</div></div>
+      <div class="card done a-ok" id="ppssi-9"><div class="head-line"><span class="verdict a-ok">REJECTED</span>
+    <span class="tag a-ok">Safe</span><span class="ms">140.5 ms</span></div>
+    <div class="summary-line">A fake university's degree: rejected.</div><ul class="lines"><li>The fake university has a DID, but its domain authority never accredited it.</li></ul><ul class="checks"><li><span class="ok">✓</span>
+      <span class="name">format</span>: W3C VC data model v1.1, proof DisIMSSelectiveDisclosureProof2026</li><li><span class="ok">✓</span>
+      <span class="name">binding</span>: bound to did:ppssi:finance:sbi-bank and single-use nonce 3c604a57a44f8f414b3d8dd426922d38</li><li><span class="ok">✓</span>
+      <span class="name">issuer DID</span>: did:ppssi:education:fake-univ resolved; domain 'education' parameters resolved</li><li><span class="bad">✗</span>
+      <span class="name">trust</span>: did:ppssi:education:fake-univ is not an accredited issuer of DegreeCredential</li></ul><div class="timings">Show + verify: 140.5 ms</div></div></div><div class="row done" id="row-10">
+      <div class="row-title"><h3>Step 10. College cancels a wrongly issued certificate</h3><span class="who"><span class="icon sm"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 1 8.5 12 14l9-4.5V16h2V8.5L12 3z"></path><path d="M5 12.2V16c0 1.9 3.1 3.5 7 3.5s7-1.6 7-3.5v-3.8l-7 3.5-7-3.5z"></path></svg></span><span class="arr">→</span><span class="icon sm"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 2 7v2h20V7L12 2z"></path><path d="M4 10h3v8H4zm6.5 0h3v8h-3zM17 10h3v8h-3zM2 19h20v3H2z"></path></svg></span></span>
+        <button class="small row-run" data-step="10" disabled="">Run on both</button></div>
+      <div class="card done a-weak" id="disims-10"><div class="head-line"><span class="verdict a-weak">TRUE</span>
+    <span class="tag a-weak">Weakness</span><span class="ms">210.0 ms</span></div>
+    <div class="summary-line">JNTUA wants to cancel a wrongly issued degree, but it still passes Check (true).</div><ul class="lines"><li>Before JNTUA wants to cancel it: Check = true</li><li>After: Check = true. The original DisIMS code has no revocation list or contract.</li></ul><div class="timings">Show + Check after cancel request: 210 ms</div></div>
+      <div class="gutter"><div class="num">10</div></div>
+      <div class="card done a-ok" id="ppssi-10"><div class="head-line"><span class="verdict a-ok">REJECTED</span>
+    <span class="tag a-ok">Safe</span><span class="ms">249.9 ms</span></div>
+    <div class="summary-line">JNTUA cancels a wrongly issued degree on the smart contract: now rejected.</div><ul class="lines"><li>Before revocation: ACCEPTED</li><li>After JNTUA's revoke transaction: REJECTED</li></ul><ul class="checks"><li><span class="ok">✓</span>
+      <span class="name">format</span>: W3C VC data model v1.1, proof DisIMSSelectiveDisclosureProof2026</li><li><span class="ok">✓</span>
+      <span class="name">binding</span>: bound to did:ppssi:finance:sbi-bank and single-use nonce f51c42ab8a5d175f15e65fa9f81dcfdd</li><li><span class="ok">✓</span>
+      <span class="name">issuer DID</span>: did:ppssi:education:jntua resolved; domain 'education' parameters resolved</li><li><span class="ok">✓</span>
+      <span class="name">trust</span>: did:ppssi:education:jntua accredited for DegreeCredential; 'finance' trusts 'education'</li><li><span class="ok">✓</span>
+      <span class="name">disclosure</span>: disclosed only [degree] (+ signed type and expiry 2031-12-18)</li><li><span class="ok">✓</span>
+      <span class="name">DisIMS Check</span>: issuer signature on disclosed attributes and holder ownership proven</li><li><span class="bad">✗</span>
+      <span class="name">revocation</span>: credential was revoked by the issuer</li></ul><div class="timings">Revoke (contract call): 0.1 ms · Show + verify after revoke: 249.8 ms</div></div></div><div class="row done" id="row-11">
+      <div class="row-title"><h3>Step 11. Student reports a lost certificate</h3><span class="who"><span class="icon sm"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7.5" r="4"></circle><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5H4z"></path></svg></span><span class="arr">→</span><span class="icon sm"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 2 7v2h20V7L12 2z"></path><path d="M4 10h3v8H4zm6.5 0h3v8h-3zM17 10h3v8h-3zM2 19h20v3H2z"></path></svg></span></span>
+        <button class="small row-run" data-step="11" disabled="">Run on both</button></div>
+      <div class="card done a-weak" id="disims-11"><div class="head-line"><span class="verdict a-weak">TRUE</span>
+    <span class="tag a-weak">Weakness</span><span class="ms">205.1 ms</span></div>
+    <div class="summary-line">The student loses the phone with the degree: whoever has it still passes Check (true).</div><ul class="lines"><li>There is no way for the student to report a lost certificate in DisIMS.</li></ul><div class="timings">Show + Check with the lost wallet: 205.1 ms</div></div>
+      <div class="gutter"><div class="num">11</div></div>
+      <div class="card done a-ok" id="ppssi-11"><div class="head-line"><span class="verdict a-ok">REJECTED</span>
+    <span class="tag a-ok">Safe</span><span class="ms">313.9 ms</span></div>
+    <div class="summary-line">The student reports the lost degree; using it again is rejected.</div><ul class="lines"><li>The student publishes this certificate's key with a proof of ownership.</li><li>Revoking it a second time: refused by the contract: RevocationRegistry: already revoked</li></ul><ul class="checks"><li><span class="ok">✓</span>
+      <span class="name">format</span>: W3C VC data model v1.1, proof DisIMSSelectiveDisclosureProof2026</li><li><span class="ok">✓</span>
+      <span class="name">binding</span>: bound to did:ppssi:finance:sbi-bank and single-use nonce c592d47f37ca06a9a889b981063d8c27</li><li><span class="ok">✓</span>
+      <span class="name">issuer DID</span>: did:ppssi:education:jntua resolved; domain 'education' parameters resolved</li><li><span class="ok">✓</span>
+      <span class="name">trust</span>: did:ppssi:education:jntua accredited for DegreeCredential; 'finance' trusts 'education'</li><li><span class="ok">✓</span>
+      <span class="name">disclosure</span>: disclosed only [degree] (+ signed type and expiry 2031-12-18)</li><li><span class="ok">✓</span>
+      <span class="name">DisIMS Check</span>: issuer signature on disclosed attributes and holder ownership proven</li><li><span class="bad">✗</span>
+      <span class="name">revocation</span>: credential was reported lost by its holder</li></ul><div class="timings">Report lost (contract call): 26.9 ms · Show + verify after report: 287 ms</div></div></div><div class="row done" id="row-12">
+      <div class="row-title"><h3>Step 12. College re-issues the degree</h3><span class="who"><span class="icon sm"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 1 8.5 12 14l9-4.5V16h2V8.5L12 3z"></path><path d="M5 12.2V16c0 1.9 3.1 3.5 7 3.5s7-1.6 7-3.5v-3.8l-7 3.5-7-3.5z"></path></svg></span><span class="arr">→</span><span class="icon sm"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7.5" r="4"></circle><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5H4z"></path></svg></span></span>
+        <button class="small row-run" data-step="12" disabled="">Run on both</button></div>
+      <div class="card done a-limit" id="disims-12"><div class="head-line"><span class="verdict a-limit">TRUE</span>
+    <span class="tag a-limit">Limitation</span><span class="ms">272.7 ms</span></div>
+    <div class="summary-line">A new degree is issued (UserVerify true), but the old one also still passes Check (true).</div><ul class="lines"><li>Two valid copies of the same degree now exist.</li></ul><div class="timings">Issue + UserVerify: 272.7 ms</div></div>
+      <div class="gutter"><div class="num">12</div></div>
+      <div class="card done a-ok" id="ppssi-12"><div class="head-line"><span class="verdict a-ok">ACCEPTED</span>
+    <span class="tag a-ok">Safe</span><span class="ms">667.2 ms</span></div>
+    <div class="summary-line">JNTUA re-issues the degree: the new one is accepted, and the lost one stays revoked.</div><ul class="checks"><li><span class="ok">✓</span>
+      <span class="name">format</span>: W3C VC data model v1.1, proof DisIMSSelectiveDisclosureProof2026</li><li><span class="ok">✓</span>
+      <span class="name">binding</span>: bound to did:ppssi:finance:sbi-bank and single-use nonce 0ae98f0e7bc6f15098d7e67b7cb1ac2b</li><li><span class="ok">✓</span>
+      <span class="name">issuer DID</span>: did:ppssi:education:jntua resolved; domain 'education' parameters resolved</li><li><span class="ok">✓</span>
+      <span class="name">trust</span>: did:ppssi:education:jntua accredited for DegreeCredential; 'finance' trusts 'education'</li><li><span class="ok">✓</span>
+      <span class="name">disclosure</span>: disclosed only [degree] (+ signed type and expiry 2031-12-18)</li><li><span class="ok">✓</span>
+      <span class="name">DisIMS Check</span>: issuer signature on disclosed attributes and holder ownership proven</li><li><span class="ok">✓</span>
+      <span class="name">revocation</span>: not revoked (2 revocation entries checked)</li></ul><div class="timings">Issue + UserVerify: 400.7 ms · Show + verify: 266.5 ms</div></div></div></main>
+
+<section class="summary">
+  <h2>What the reviewers should notice</h2>
+  <p class="hint">Fills in as the steps run.</p>
+  <table>
+    <thead><tr><th>Property</th><th>DisIMS</th><th>PPSSI-CDA</th></tr></thead>
+    <tbody id="summaryBody"><tr><td>Selective disclosure (bank sees only what it asked for)</td><td class="part">✓ Yes, inside one system only</td><td class="yes">✓ Yes</td></tr><tr><td>Visits cannot be linked (new pseudonym each time)</td><td class="yes">✓ Yes</td><td class="yes">✓ Yes</td></tr><tr><td>Works across domains (education to finance)</td><td class="no">✗ No (FALSE)</td><td class="yes">✓ Yes</td></tr><tr><td>Stops replayed or forwarded proofs</td><td class="no">✗ No (TRUE)</td><td class="yes">✓ Yes</td></tr><tr><td>Detects altered certificates</td><td class="yes">✓ Yes</td><td class="yes">✓ Yes</td></tr><tr><td>Blocks fake (unaccredited) issuers</td><td class="no">✗ No (TRUE)</td><td class="yes">✓ Yes</td></tr><tr><td>Issuer can cancel a wrong certificate</td><td class="no">✗ No (TRUE)</td><td class="yes">✓ Yes</td></tr><tr><td>Holder can cancel a lost certificate</td><td class="no">✗ No (TRUE)</td><td class="yes">✓ Yes</td></tr><tr><td>Old copy stops working after re-issue</td><td class="no">✗ No (TRUE)</td><td class="yes">✓ Yes</td></tr></tbody>
+  </table>
+</section>
+
+<footer>
+  DisIMS: Li et al., IEEE TDSC 2026 (original algorithms, unchanged). PPSSI-CDA runs on an in-memory ledger that enforces the same rules as its Solidity contracts. Student data is made up.
+</footer>
+
+
+
+
+</body></html>

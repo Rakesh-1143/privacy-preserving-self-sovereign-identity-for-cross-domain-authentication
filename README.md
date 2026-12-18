@@ -118,10 +118,40 @@ the DisIMS experiment, add a `sepolia` network to `hardhat.config.js`, deploy th
 funded account keys in the properties file as `account.0.privateKey` ... `account.9.privateKey`
 (keep that file out of Git; it is already in `.gitignore`).
 
+### 5. Web page for the review: DisIMS and PPSSI-CDA side by side
+
+```bash
+mvn -q compile exec:java -Dexec.mainClass=webui.DemoServer
+```
+
+Then open http://localhost:8080 in a browser (to use another port: `-Dexec.args=9090`). Stop it with Ctrl+C.
+
+The page tells the same story on both sides in 12 numbered steps: JNTUA (college) issues a degree to
+the student, and SBI bank (finance domain) checks it. Each step runs the real Java code when you press
+its button: the left card calls the original DisIMS algorithms (Setup, CKeyGen, UKeyGen, Issue,
+UserVerify, Show, Check, MintVerify), the right card calls the PPSSI-CDA roles. Every card shows the
+answer the code gave (TRUE / FALSE / ACCEPTED / REJECTED), what the bank sees and what stays hidden,
+each verification check, and how many milliseconds each operation took. A table at the bottom fills in
+as you go and lists where DisIMS falls short (cross-domain checks, replay, fake issuers, revocation).
+
+- Tick the boxes at the top to choose which attributes the bank asks for (step 4 uses them).
+- **Run next step** runs one row on both sides, **Run all steps** plays the whole story, **Reset** starts again.
+- **College logo:** put your logo as `logo.png` (or `logo.jpg` / `logo.svg`) next to `pom.xml` and reload the page.
+  Until then the header shows a dashed placeholder.
+- The page uses plain HTML, CSS and JavaScript (`src/main/resources/webui/`) served by the JDK's built-in
+  HTTP server (`src/main/java/webui/`), so it needs no extra libraries, no internet and no Node.js.
+- PPSSI-CDA runs on the in-memory ledger here, which enforces the same rules as the smart contracts.
+  To show the real Ethereum transactions, use the console demo in section 4.
+- `docs/web-demo-snapshot.html` is a saved copy of the page after "Run all steps"; it opens in any browser
+  without the server (its buttons do nothing).
+- `mvn test` includes `WebDemoTest`, which runs all 12 steps of both sides and checks every answer.
+
+
 ## Test results (this build)
 
-- Java: 25 tests pass (`mvn test`): 4 check the original DisIMS algorithms and the new context
-  binding, 20 cover the cross-domain features and attacks, plus the original placeholder test.
+- Java: 28 tests pass (`mvn test`): 4 check the original DisIMS algorithms and the new context
+  binding, 20 cover the cross-domain features and attacks, 3 run the web page's 12 steps on both
+  sides and its server, plus the original placeholder test.
 - Solidity: 10 tests pass (`npx hardhat test`).
 - The 13-step demo passes both on the in-memory ledger and on a local Hardhat chain with the real
   contracts. Typical timings here: Show about 120 ms, full cross-domain verification about 90 ms
@@ -138,11 +168,14 @@ src/main/java/PPSSI/
   ledger/   Ledger interface, InMemoryLedger (simulation), EthereumLedger (web3j)
   roles/    Consortium, DomainAuthority, Issuer, Holder (wallet), Verifier, VerificationResult
   demo/     PPSSIDemo
+src/main/java/webui/             DemoServer (JDK HTTP server), DisIMSScenario, PPSSIScenario
+src/main/resources/webui/        index.html, style.css, app.js (the review web page)
 src/test/java/PPSSI/             DisIMSCompatibilityTest, CrossDomainTest
+src/test/java/webui/             WebDemoTest
 contracts/contracts/             DIDRegistry.sol, TrustRegistry.sol, RevocationRegistry.sol
 contracts/test/                  Hardhat tests
 contracts/scripts/deploy.js      deploys the registries, writes ppssi-eth.properties
-docs/                            sample demo output, original DisIMS README
+docs/                            sample demo output, web page snapshot, original DisIMS README
 ```
 
 ## Changes to the original DisIMS classes (all additive)

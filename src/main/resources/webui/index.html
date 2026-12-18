@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PPSSI-CDA vs DisIMS: live demo</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="logo-slot" id="logoSlot">
+    <img id="logo" alt="College logo">
+    <div class="logo-placeholder" id="logoPlaceholder">College<br>logo</div>
+  </div>
+  <div class="titles">
+    <h1>PPSSI-CDA</h1>
+    <p class="subtitle">Privacy-Preserving Self-Sovereign Identity for Cross-Domain Authentication</p>
+    <p class="tagline">Live demo: the existing work (DisIMS) and the proposed work (PPSSI-CDA) run the same story, side by side. Every result on this page comes from the real Java code.</p>
+  </div>
+</header>
+
+<section class="roles" aria-label="Roles in the story">
+  <div class="role" data-role="college"><span class="icon" data-icon="college"></span><div><b>College</b><small>JNTUA, issues the degree</small></div></div>
+  <div class="arrow">&rarr;</div>
+  <div class="role" data-role="student"><span class="icon" data-icon="student"></span><div><b>Student</b><small>Asha, keeps it in a wallet</small></div></div>
+  <div class="arrow">&rarr;</div>
+  <div class="role" data-role="bank"><span class="icon" data-icon="bank"></span><div><b>Bank</b><small>SBI, checks it (finance domain)</small></div></div>
+</section>
+
+<section class="controls">
+  <div class="disclose">
+    <span class="label">What the bank asks to see:</span>
+    <label><input type="checkbox" value="name"> name</label>
+    <label><input type="checkbox" value="rollNumber"> roll number</label>
+    <label><input type="checkbox" value="degree" checked> degree</label>
+    <label><input type="checkbox" value="cgpa"> CGPA</label>
+    <label><input type="checkbox" value="graduationYear" checked> graduation year</label>
+  </div>
+  <div class="buttons">
+    <button id="btnNext" class="primary">Run next step</button>
+    <button id="btnAll">Run all steps</button>
+    <button id="btnReset" class="ghost">Reset</button>
+  </div>
+</section>
+
+<section class="systems">
+  <div class="sys-head disims">
+    <h2>Existing work: DisIMS</h2>
+    <p>One identity system for everybody. No DIDs, no trust rules between domains, no revocation in its code, and a proof can be sent again to any verifier.</p>
+    <div class="total" id="totalDisims">Total time: 0 ms</div>
+  </div>
+  <div class="sys-gap"></div>
+  <div class="sys-head ppssi">
+    <h2>Proposed work: PPSSI-CDA</h2>
+    <p>Many domains (education, finance, healthcare). W3C DIDs and Verifiable Credentials, on-chain trust and revocation registries, proofs bound to one bank and one nonce.</p>
+    <div class="total" id="totalPpssi">Total time: 0 ms</div>
+  </div>
+</section>
+
+<main id="flow" class="flow"></main>
+
+<section class="summary">
+  <h2>What the reviewers should notice</h2>
+  <p class="hint">Fills in as the steps run.</p>
+  <table>
+    <thead><tr><th>Property</th><th>DisIMS</th><th>PPSSI-CDA</th></tr></thead>
+    <tbody id="summaryBody"></tbody>
+  </table>
+</section>
+
+<footer>
+  DisIMS: Li et al., IEEE TDSC 2026 (original algorithms, unchanged). PPSSI-CDA runs on an in-memory ledger that enforces the same rules as its Solidity contracts. Student data is made up.
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
