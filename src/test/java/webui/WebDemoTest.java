@@ -65,4 +65,30 @@ public class WebDemoTest {
             server.stop();
         }
     }
+
+    @Test
+    public void tryItYourselfIssuesVerifiesAndCatchesTampering() {
+        TryItLab lab = new TryItLab();
+        JSONObject claims = new JSONObject().put("name", "Test Student").put("rollNumber", "21001A0599")
+                .put("degree", "B.Tech CSE").put("graduationYear", "2026");
+        JSONObject issued = lab.issue(new JSONObject().put("issuer", "jntua").put("claims", claims));
+        String id = issued.getString("credentialId");
+        String vc = issued.getString("credential");
+        org.json.JSONArray shown = new org.json.JSONArray().put("degree").put("graduationYear");
+
+        JSONObject ok = lab.verify(new JSONObject().put("credentialId", id).put("credential", vc).put("disclose", shown));
+        assertEquals("VALID", ok.getString("headline"));
+
+        JSONObject edited = new JSONObject(vc);
+        edited.getJSONObject("credentialSubject").put("graduationYear", "2020");
+        JSONObject bad = lab.verify(new JSONObject().put("credentialId", id).put("credential", edited.toString())
+                .put("disclose", shown));
+        assertEquals("TAMPERED", bad.getString("headline"));
+        assertTrue(!bad.getBoolean("accepted"));
+
+        JSONObject fake = lab.issue(new JSONObject().put("issuer", "fake-univ").put("claims", claims));
+        JSONObject fr = lab.verify(new JSONObject().put("credentialId", fake.getString("credentialId"))
+                .put("credential", fake.getString("credential")).put("disclose", shown));
+        assertEquals("UNTRUSTED ISSUER", fr.getString("headline"));
+    }
 }

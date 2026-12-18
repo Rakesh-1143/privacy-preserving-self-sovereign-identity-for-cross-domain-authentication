@@ -22,6 +22,8 @@ The proposed work lives in the new package `src/main/java/PPSSI` and the new `co
 
 ## Architecture
 
+Diagrams: [architecture](docs/diagrams/architecture.png) and [workflow](docs/diagrams/workflow.png) (SVG versions in `docs/diagrams/`).
+
 ```
             Consortium (governance)                      Ethereum smart contracts
                     |  admits domains                  +---------------------------+
@@ -66,14 +68,18 @@ Requirements: JDK 18 or newer, Maven 3.9, and Node.js 18 or newer for the contra
 Always run Java commands from the repository root, because the curve file is loaded from
 `params/curves/a.properties`.
 
-### 1. Install the JPBC jars once (same as DisIMS)
+### 1. Install the JPBC jars once
+
+With Maven 3.9 or newer, use version 3.1.3 of the install plugin and the `.pom` files in `RefLib/`:
 
 ```bash
-mvn install:install-file -Dfile=RefLib/jna-3.2.5.jar        -DgroupId=gas.dia.unisa.it -DartifactId=jna         -Dversion=3.2.5 -Dpackaging=jar
-mvn install:install-file -Dfile=RefLib/jpbc-api-2.0.0.jar    -DgroupId=gas.dia.unisa.it -DartifactId=jpbc-api    -Dversion=2.0.0 -Dpackaging=jar
-mvn install:install-file -Dfile=RefLib/jpbc-plaf-2.0.0.jar   -DgroupId=gas.dia.unisa.it -DartifactId=jpbc-plaf   -Dversion=2.0.0 -Dpackaging=jar
-mvn install:install-file -Dfile=RefLib/jpbc-crypto-2.0.0.jar -DgroupId=gas.dia.unisa.it -DartifactId=jpbc-crypto -Dversion=2.0.0 -Dpackaging=jar
+mvn org.apache.maven.plugins:maven-install-plugin:3.1.3:install-file -Dfile=RefLib/jpbc-api-2.0.0.jar    -DpomFile=RefLib/jpbc-api-2.0.0.pom
+mvn org.apache.maven.plugins:maven-install-plugin:3.1.3:install-file -Dfile=RefLib/jpbc-plaf-2.0.0.jar   -DpomFile=RefLib/jpbc-plaf-2.0.0.pom
+mvn org.apache.maven.plugins:maven-install-plugin:3.1.3:install-file -Dfile=RefLib/jpbc-crypto-2.0.0.jar -DpomFile=RefLib/jpbc-crypto-2.0.0.pom
+mvn org.apache.maven.plugins:maven-install-plugin:3.1.3:install-file -Dfile=RefLib/jna-3.2.5.jar -DgroupId=gas.dia.unisa.it -DartifactId=jna -Dversion=3.2.5 -Dpackaging=jar
 ```
+
+On Windows PowerShell, put each `-D...` argument in quotes (for example `"-Dfile=RefLib/jna-3.2.5.jar"`).
 
 ### 2. Run the Java tests and the demo (simulated ledger, no blockchain needed)
 
@@ -121,7 +127,7 @@ funded account keys in the properties file as `account.0.privateKey` ... `accoun
 ### 5. Web page for the review: DisIMS and PPSSI-CDA side by side
 
 ```bash
-mvn -q compile exec:java -Dexec.mainClass=webui.DemoServer
+mvn -U compile exec:java -Dexec.mainClass=webui.DemoServer
 ```
 
 Then open http://localhost:8080 in a browser (to use another port: `-Dexec.args=9090`). Stop it with Ctrl+C.
@@ -146,12 +152,31 @@ as you go and lists where DisIMS falls short (cross-domain checks, replay, fake 
   without the server (its buttons do nothing).
 - `mvn test` includes `WebDemoTest`, which runs all 12 steps of both sides and checks every answer.
 
+#### "Try it yourself" tab
+
+The second tab at the top of the page lets you issue and check a certificate yourself:
+
+1. **College:** type a student's name, roll number, degree and graduation year, choose the issuer
+   (JNTUA, accredited, or Fake University, not accredited) and press **Sign and issue certificate**.
+   The issuer runs DisIMS Issue and the signed W3C Verifiable Credential appears in the student's wallet
+   (the wallet runs DisIMS UserVerify).
+2. **Wallet:** change any value in the credential (for example the graduation year), or press
+   **Restore original**.
+3. **Bank:** tick which fields to share and press **Send to bank and verify**. The wallet makes a real
+   selective-disclosure presentation for SBI bank, the edits are written into it, and the PPSSI-CDA
+   cross-domain verifier decides: **VALID** (green), **TAMPERED** (red, DisIMS Check fails) or
+   **UNTRUSTED ISSUER** (red, the fake university is not accredited). An edited field that is not shared
+   never reaches the bank, so tick it to see the change caught.
+
+Code: `src/main/java/webui/TryItLab.java` (API: `POST /api/try/issue`, `POST /api/try/verify`, `POST /api/try/reset`).
+
 
 ## Test results (this build)
 
-- Java: 28 tests pass (`mvn test`): 4 check the original DisIMS algorithms and the new context
-  binding, 20 cover the cross-domain features and attacks, 3 run the web page's 12 steps on both
-  sides and its server, plus the original placeholder test.
+- Java: 29 tests pass (`mvn test`): 4 check the original DisIMS algorithms and the new context
+  binding, 20 cover the cross-domain features and attacks, 4 run the web page's 12 steps on both
+  sides, its server and the "Try it yourself" issue / verify / tamper / fake-issuer cases, plus the
+  original placeholder test.
 - Solidity: 10 tests pass (`npx hardhat test`).
 - The 13-step demo passes both on the in-memory ledger and on a local Hardhat chain with the real
   contracts. Typical timings here: Show about 120 ms, full cross-domain verification about 90 ms
@@ -168,7 +193,7 @@ src/main/java/PPSSI/
   ledger/   Ledger interface, InMemoryLedger (simulation), EthereumLedger (web3j)
   roles/    Consortium, DomainAuthority, Issuer, Holder (wallet), Verifier, VerificationResult
   demo/     PPSSIDemo
-src/main/java/webui/             DemoServer (JDK HTTP server), DisIMSScenario, PPSSIScenario
+src/main/java/webui/             DemoServer (JDK HTTP server), DisIMSScenario, PPSSIScenario, TryItLab
 src/main/resources/webui/        index.html, style.css, app.js (the review web page)
 src/test/java/PPSSI/             DisIMSCompatibilityTest, CrossDomainTest
 src/test/java/webui/             WebDemoTest
@@ -176,6 +201,7 @@ contracts/contracts/             DIDRegistry.sol, TrustRegistry.sol, RevocationR
 contracts/test/                  Hardhat tests
 contracts/scripts/deploy.js      deploys the registries, writes ppssi-eth.properties
 docs/                            sample demo output, web page snapshot, original DisIMS README
+docs/diagrams/                   architecture and workflow diagrams (PNG and SVG)
 ```
 
 ## Changes to the original DisIMS classes (all additive)

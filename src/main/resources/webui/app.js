@@ -241,3 +241,155 @@ async function reset() {
 
 buildPage();
 reset(); // the page always starts from step 1, even after a reload
+
+// ---------------- Try it yourself ----------------
+// The visitor types the details; the server signs, keeps the credential in a wallet and lets
+// the bank verify it with the real PPSSI-CDA code. Edits to the certificate text are sent too.
+const tryState = { id: null, original: "", busy: false };
+const FIELD_LABEL = { name: "name", rollNumber: "roll number", degree: "degree", graduationYear: "graduation year",
+  issuer: "issuer", expirationDate: "expiry date" };
+
+// The server's JSON comes back in any key order; show it in the usual W3C order.
+const KEY_ORDER = ["@context", "id", "type", "issuer", "issuanceDate", "expirationDate", "credentialSubject",
+  "name", "rollNumber", "degree", "graduationYear", "credentialStatus", "verifiableCredential", "proof"];
+function ordered(x) {
+  if (Array.isArray(x)) return x.map(ordered);
+  if (x === null || typeof x !== "object") return x;
+  const keys = Object.keys(x).sort((a, b) => {
+    const ia = KEY_ORDER.indexOf(a), ib = KEY_ORDER.indexOf(b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+  });
+  const o = {};
+  for (const k of keys) o[k] = ordered(x[k]);
+  return o;
+}
+const pretty = (text) => JSON.stringify(ordered(JSON.parse(text)), null, 2);
+
+function showTab(name) {
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === name));
+  $("#tab-steps").hidden = name !== "steps";
+  $("#tab-try").hidden = name !== "try";
+}
+
+async function callJson(path, body) {
+  try {
+    const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body) });
+    return await res.json();
+  } catch (e) {
+    return { ok: false, error: "Server not reachable: " + e.message };
+  }
+}
+
+function trySetBusy(b) {
+  tryState.busy = b;
+  $("#tIssue").disabled = b;
+  $("#tVerify").disabled = b || !tryState.id;
+}
+
+function markEdited() {
+  $("#tVc").classList.toggle("edited", tryState.id && $("#tVc").value !== tryState.original);
+}
+
+async function tryIssue() {
+  if (tryState.busy) return;
+  const msg = $("#tIssueMsg");
+  msg.className = "try-msg";
+  msg.textContent = "Signing with the real DisIMS code...";
+  trySetBusy(true);
+  const r = await callJson("/api/try/issue", {
+    issuer: $("#tIssuer").value,
+    claims: { name: $("#tName").value, rollNumber: $("#tRoll").value, degree: $("#tDegree").value,
+      graduationYear: $("#tYear").value },
+  });
+  trySetBusy(false);
+  if (!r.ok) {
+    msg.className = "try-msg bad";
+    msg.textContent = r.error;
+    return;
+  }
+  tryState.id = r.credentialId;
+  tryState.original = pretty(r.credential);
+  msg.textContent = r.timings.map((t) => `${t.what}: ${t.ms} ms`).join(" · ");
+  $("#tWalletEmpty").hidden = true;
+  $("#tWalletBody").hidden = false;
+  $("#tVc").value = tryState.original;
+  $("#tIssuedLine").innerHTML =
+    `<span class="pill good">UserVerify: TRUE</span>Signed by <b>${esc(r.issuerName)}</b> (${esc(r.issuer)}) ` +
+    (r.accredited ? '<span class="pill good">accredited</span>' : '<span class="pill warn">NOT accredited</span>') +
+    `<br><small>The DisIMS signature (proofValue, ${r.proofLength} characters) is shortened here. You can edit any value below.</small>`;
+  $("#tWalletMsg").textContent = "";
+  $("#tResult").innerHTML = "";
+  markEdited();
+  trySetBusy(false);
+}
+
+function tryApply() {
+  const msg = $("#tWalletMsg");
+  let vc;
+  try {
+    vc = JSON.parse($("#tVc").value);
+  } catch (e) {
+    msg.className = "try-msg bad";
+    msg.textContent = "The certificate text is not valid JSON. Press Restore original.";
+    return;
+  }
+  const f = $("#tField").value;
+  const v = $("#tNewValue").value.trim();
+  if (!v) {
+    msg.className = "try-msg bad";
+    msg.textContent = "Type the new value first.";
+    return;
+  }
+  const old = vc.credentialSubject[f];
+  vc.credentialSubject[f] = v;
+  $("#tVc").value = JSON.stringify(vc, null, 2);
+  msg.className = "try-msg";
+  msg.textContent = `Changed ${FIELD_LABEL[f]} from "${old}" to "${v}" in the student's copy. Now send it to the bank.`;
+  markEdited();
+}
+
+function tryRestore() {
+  $("#tVc").value = tryState.original;
+  $("#tWalletMsg").textContent = "Back to the certificate exactly as the college signed it.";
+  $("#tWalletMsg").className = "try-msg";
+  markEdited();
+}
+
+async function tryVerify() {
+  if (tryState.busy || !tryState.id) return;
+  const out = $("#tResult");
+  out.innerHTML = '<div class="try-msg">The bank is checking with the real verifier...</div>';
+  trySetBusy(true);
+  const disclose = [...document.querySelectorAll(".share input:checked")].map((i) => i.value);
+  const r = await callJson("/api/try/verify", { credentialId: tryState.id, credential: $("#tVc").value, disclose });
+  trySetBusy(false);
+  if (!r.ok) {
+    out.innerHTML = `<div class="try-msg bad">${esc(r.error)}</div>`;
+    return;
+  }
+  let html = `<div class="banner ${r.accepted ? "valid" : "invalid"}">
+    <div class="big">${r.accepted ? "&#10003; " : "&#10007; "}${esc(r.headline)}</div>
+    <div class="why">${r.accepted ? "Accepted by SBI bank" : "Rejected by SBI bank"}. ${esc(r.reason)}</div></div>`;
+  if (r.changes.length) {
+    html += `<div class="res-block"><h4>What you changed after the college signed it</h4><ul class="changes">${r.changes.map((c) =>
+      `<li class="${c.sentToBank ? "sent" : "notsent"}">${esc(FIELD_LABEL[c.field] || c.field)}: ${c.from === null ? "(not in original)" : `"${esc(c.from)}"`} &rarr; ${c.to === null ? "(deleted)" : `"${esc(c.to)}"`}
+       ${c.sentToBank ? "(sent to the bank)" : "(not shared with the bank)"}</li>`).join("")}</ul></div>`;
+  }
+  const seen = Object.entries(r.sees).map(([k, v]) => `<span class="chip seen">${esc(FIELD_LABEL[k] || k)}: ${esc(v)}</span>`).join("") ||
+    "<span class='chip hidden'>only that it is a valid degree</span>";
+  const hid = r.hidden.map((k) => `<span class="chip hidden">${esc(FIELD_LABEL[k] || k)}</span>`).join("") || "<span class='chip hidden'>nothing</span>";
+  html += `<div class="sees"><div><h4>Bank ${r.accepted ? "sees" : "received"}</h4>${seen}</div><div><h4>Hidden from bank</h4>${hid}</div></div>`;
+  html += `<div class="res-block"><h4>Bank's checks</h4><ul class="checks">${r.checks.map((c) => `<li><span class="${c.ok ? "ok" : "bad"}">${c.ok ? "&#10003;" : "&#10007;"}</span>
+      <span class="name">${esc(c.name)}</span>: ${esc(c.detail)}</li>`).join("")}</ul></div>`;
+  html += `<div class="timings">${r.timings.map((t) => `${esc(t.what)}: ${t.ms} ms`).join(" &middot; ")}</div>`;
+  html += `<details><summary>What the student sent to the bank (W3C Verifiable Presentation)</summary><pre>${esc(pretty(r.presentation))}</pre></details>`;
+  out.innerHTML = html;
+}
+
+document.querySelectorAll(".tab").forEach((t) => (t.onclick = () => showTab(t.dataset.tab)));
+$("#tIssue").onclick = tryIssue;
+$("#tApply").onclick = tryApply;
+$("#tRestore").onclick = tryRestore;
+$("#tVerify").onclick = tryVerify;
+$("#tVc").addEventListener("input", markEdited);

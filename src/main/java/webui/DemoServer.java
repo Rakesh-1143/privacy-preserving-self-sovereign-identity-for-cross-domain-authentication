@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -29,11 +30,13 @@ import com.sun.net.httpserver.HttpServer;
  *
  * API (JSON): POST /api/{disims|ppssi}/step/{n} with {"disclose":["degree",...]},
  * POST /api/{disims|ppssi}/reset, POST /api/reset, GET /api/state.
+ * "Try it yourself": POST /api/try/issue, POST /api/try/verify, POST /api/try/reset (see {@link TryItLab}).
  */
 public class DemoServer {
 
     private final DisIMSScenario disims = new DisIMSScenario();
     private final PPSSIScenario ppssi = new PPSSIScenario();
+    private final TryItLab lab = new TryItLab();
     private HttpServer server;
 
     public static void main(String[] args) throws Exception {
@@ -77,6 +80,18 @@ public class DemoServer {
             } else if (!"POST".equals(ex.getRequestMethod())) {
                 code = 405;
                 out = new JSONObject().put("ok", false).put("error", "use POST");
+            } else if (p.length == 4 && p[2].equals("try")) {
+                String body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                JSONObject in = body.isBlank() ? new JSONObject() : new JSONObject(body);
+                out = switch (p[3]) {
+                    case "issue" -> lab.issue(in);
+                    case "verify" -> lab.verify(in);
+                    case "reset" -> {
+                        lab.reset();
+                        yield new JSONObject().put("ok", true);
+                    }
+                    default -> throw new NoSuchElementException();
+                };
             } else if (p.length == 3 && p[2].equals("reset")) {
                 disims.reset();
                 ppssi.reset();
@@ -98,8 +113,14 @@ public class DemoServer {
                 code = 404;
                 out = new JSONObject().put("ok", false).put("error", "not found");
             }
+        } catch (NoSuchElementException e) {
+            code = 404;
+            out = new JSONObject().put("ok", false).put("error", "not found");
         } catch (IllegalStateException e) {
             code = 409;
+            out = new JSONObject().put("ok", false).put("error", e.getMessage());
+        } catch (IllegalArgumentException e) {
+            code = 400;
             out = new JSONObject().put("ok", false).put("error", e.getMessage());
         } catch (Exception e) {
             code = 500;
