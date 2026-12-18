@@ -45,7 +45,7 @@ h1, h2, h3, h4 { margin: 0; letter-spacing: -.01em; }
   background: linear-gradient(135deg, var(--brand), #22d3ee); color: #fff; font-weight: 800; font-size: 18px;
 }
 .brand-name { color: #fff; font-weight: 700; font-size: 16px; }
-.brand-sub { font-size: 12px; color: #94a3b8; }
+.brand-sub { font-size: 11px; color: #94a3b8; line-height: 1.35; margin-top: 2px; }
 .side-nav { display: flex; flex-direction: column; gap: 2px; margin-top: 18px; flex: 1; }
 .nav-item {
   display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px;
@@ -126,7 +126,7 @@ img.cert { display: block; width: 100%; border-radius: 10px; border: 1px solid v
   border-radius: 18px; padding: 40px 44px; box-shadow: var(--shadow);
 }
 .eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; color: #a5b4fc; font-weight: 700; }
-.hero h2 { font-size: 34px; line-height: 1.15; margin: 10px 0 12px; font-weight: 800; }
+.hero h2 { font-size: 30px; line-height: 1.15; margin: 10px 0 12px; font-weight: 800; }
 .hero p { color: #cbd5e1; margin: 0 0 22px; font-size: 15px; max-width: 460px; }
 .hero-flow { display: flex; align-items: center; justify-content: center; }
 .hf {
