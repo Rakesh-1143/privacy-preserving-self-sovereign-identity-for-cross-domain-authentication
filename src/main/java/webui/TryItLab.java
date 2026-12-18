@@ -2,6 +2,7 @@ package webui;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -44,6 +45,8 @@ public class TryItLab {
     private Verifier bank;
     /** credential id -> the student's wallet that holds it (oldest first, capped). */
     private final LinkedHashMap<String, Holder> wallets = new LinkedHashMap<>();
+    /** credential id -> the organisation that issued it (needed to revoke it). */
+    private final Map<String, Issuer> issuedBy = new HashMap<>();
 
     /** Same setup as steps 1 and 2 of the step-by-step demo, done once on first use. */
     private void setUp() {
@@ -73,6 +76,7 @@ public class TryItLab {
     public synchronized void reset() {
         ledger = null;
         wallets.clear();
+        issuedBy.clear();
     }
 
     /** The college signs the typed details. Body: {"issuer":"jntua"|"fake-univ","claims":{...}}. */
@@ -110,13 +114,20 @@ public class TryItLab {
         String id = student.receive(vc); // DisIMS UserVerify in the wallet; throws if it fails
         long verifyNs = System.nanoTime() - t;
         wallets.put(id, student);
+        issuedBy.put(id, issuer);
         if (wallets.size() > MAX_WALLETS) {
             Iterator<String> it = wallets.keySet().iterator();
-            it.next();
+            issuedBy.remove(it.next());
             it.remove();
         }
 
         JSONObject full = new JSONObject(vc);
+        t = System.nanoTime();
+        CertificateImage.Rendered picture = CertificateImage.issue(full);
+        String png = CertificateImage.toPngBase64(picture.image());
+        long pictureNs = System.nanoTime() - t;
+        JSONObject boxes = new JSONObject();
+        picture.boxes().forEach((k, b) -> boxes.put(k, new JSONArray().put(b.x).put(b.y).put(b.width).put(b.height)));
         boolean accredited = ledger.isAccredited(issuer.did(), TYPE);
         JSONArray timings = new JSONArray();
         if (setupNs > 1_000_000) {
@@ -124,7 +135,11 @@ public class TryItLab {
         }
         timings.put(timing("DisIMS Issue by " + (fake ? "fake university" : "JNTUA"), issueNs));
         timings.put(timing("UserVerify in the student's wallet", verifyNs));
+        timings.put(timing("Certificate picture drawn, credential hidden in its security strip", pictureNs));
         return new JSONObject()
+                .put("certificatePng", png)
+                .put("fieldBoxes", boxes)
+                .put("claims", new JSONObject(claims))
                 .put("ok", true)
                 .put("credentialId", id)
                 .put("issuer", issuer.did())
@@ -233,6 +248,10 @@ public class TryItLab {
         } else if (tamperSent) {
             headline = "TAMPERED";
             reason = "The certificate was changed after the college signed it, so the bank rejected it.";
+        } else if ("revocation".equals(r.failure().name())) {
+            headline = "REVOKED";
+            reason = "The certificate was cancelled on the blockchain (" + r.failure().detail().replace("credential was ", "")
+                    + "), so the bank rejected it.";
         } else if ("trust".equals(r.failure().name())) {
             headline = "UNTRUSTED ISSUER";
             reason = "The issuer is not accredited by the education domain, so the bank rejected it.";
@@ -273,6 +292,177 @@ public class TryItLab {
                 .put("timings", new JSONArray()
                         .put(timing("Show (wallet makes the proof)", showNs))
                         .put(timing("Cross-domain verify (bank)", verifyNs)));
+    }
+
+    /**
+     * Certificate photo check. Body: {"image":"data:image/png;base64,..."}. The bank reads the
+     * credential hidden in the picture, lets the real cross-domain verifier check it, and compares
+     * the picture with the certificate drawn from the signed values.
+     */
+    public synchronized JSONObject verifyPhoto(JSONObject body) {
+        String data = body.optString("image", "");
+        if (data.isEmpty()) {
+            throw new IllegalArgumentException("Choose a certificate picture first.");
+        }
+        long t = System.nanoTime();
+        java.awt.image.BufferedImage img = CertificateImage.read(data);
+        if (img == null) {
+            throw new IllegalArgumentException("This file is not a picture (use PNG or JPG).");
+        }
+        String hidden = CertificateImage.extract(img);
+        long readNs = System.nanoTime() - t;
+        JSONArray checks = new JSONArray();
+        JSONObject out = new JSONObject().put("ok", true).put("bank", bank == null ? "" : bank.did())
+                .put("width", img.getWidth()).put("height", img.getHeight());
+        if (hidden == null) {
+            checks.put(check("security strip", false, img.getWidth() == CertificateImage.W
+                    && img.getHeight() == CertificateImage.H
+                            ? "no signed credential found in the security strip (it was painted over, or the picture was re-saved as JPEG)"
+                            : "no signed credential found (picture is " + img.getWidth() + " x " + img.getHeight()
+                                    + "; a PPSSI-CDA certificate is " + CertificateImage.W + " x " + CertificateImage.H + ")"));
+            return out.put("accepted", false).put("headline", "FAKE")
+                    .put("reason", "This picture does not carry a PPSSI-CDA digital signature, so nobody can prove who issued it. The bank rejects it.")
+                    .put("checks", checks).put("changes", new JSONArray()).put("sees", new JSONObject())
+                    .put("markedPng", CertificateImage.toPngBase64(img))
+                    .put("timings", new JSONArray().put(timing("Read the security strip", readNs)));
+        }
+        JSONObject vc;
+        try {
+            vc = new JSONObject(hidden);
+        } catch (Exception e) {
+            checks.put(check("security strip", false, "hidden data is not a credential"));
+            return out.put("accepted", false).put("headline", "FAKE").put("reason", "The hidden data is not a W3C credential.")
+                    .put("checks", checks).put("changes", new JSONArray()).put("sees", new JSONObject())
+                    .put("markedPng", CertificateImage.toPngBase64(img)).put("timings", new JSONArray());
+        }
+        checks.put(check("security strip", true, "signed W3C credential found (" + hidden.length() + " characters), id "
+                + vc.optString("id")));
+
+        // 1. the picture must be exactly the certificate the signed values give
+        t = System.nanoTime();
+        CertificateImage.Rendered expected = CertificateImage.render(vc);
+        List<CertificateImage.Change> diffs = CertificateImage.compare(expected, img);
+        long compareNs = System.nanoTime() - t;
+        JSONArray pixelChanges = new JSONArray();
+        for (CertificateImage.Change c : diffs) {
+            pixelChanges.put(new JSONObject().put("fields", new JSONArray(c.fields()))
+                    .put("box", new JSONArray().put(c.box().x).put(c.box().y).put(c.box().width).put(c.box().height)));
+        }
+        if (diffs.isEmpty()) {
+            checks.put(check("picture", true, "every pixel matches the certificate drawn from the signed values"));
+        } else {
+            List<String> names = new ArrayList<>();
+            for (CertificateImage.Change c : diffs) {
+                for (String f : c.fields()) {
+                    if (!names.contains(f)) {
+                        names.add(f);
+                    }
+                }
+            }
+            checks.put(check("picture", false, diffs.size() + " area(s) of the picture were changed after signing"
+                    + (names.isEmpty() ? "" : " (" + String.join(", ", labels(names)) + ")")));
+        }
+
+        // 2. the real PPSSI-CDA verifier checks the hidden credential (signature, trust, revocation)
+        String id = vc.optString("id");
+        JSONObject inner = null;
+        if (ledger != null && wallets.containsKey(id)) {
+            inner = verify(new JSONObject().put("credentialId", id).put("credential", hidden)
+                    .put("disclose", new JSONArray(FIELDS)));
+            for (int i = 0; i < inner.getJSONArray("checks").length(); i++) {
+                checks.put(inner.getJSONArray("checks").get(i));
+            }
+        } else {
+            checks.put(check("wallet", false, "no student wallet holds credential " + id
+                    + " (issue a new certificate on this server)"));
+        }
+
+        String headline, reason;
+        boolean accepted = false;
+        if (!diffs.isEmpty()) {
+            headline = "TAMPERED";
+            reason = "The picture was edited after the college signed it. The changed area is boxed in red.";
+        } else if (inner == null) {
+            headline = "NOT VERIFIED";
+            reason = "The certificate's owner is not known to this server (it was issued before a restart), so it cannot be presented.";
+        } else {
+            headline = inner.getString("headline");
+            reason = inner.getString("reason");
+            accepted = inner.getBoolean("accepted");
+            if (accepted) {
+                reason = "The college's signature, the cross-domain trust rules, the revocation list and every pixel of the picture all check out.";
+            }
+        }
+        java.awt.image.BufferedImage marked = diffs.isEmpty() ? img : CertificateImage.markChanges(img, diffs);
+        JSONArray timings = new JSONArray().put(timing("Read the security strip", readNs))
+                .put(timing("Compare picture with signed values", compareNs));
+        if (inner != null) {
+            JSONArray it = inner.getJSONArray("timings");
+            for (int i = 0; i < it.length(); i++) {
+                timings.put(it.get(i));
+            }
+        }
+        JSONObject sees = new JSONObject();
+        JSONObject subject = vc.optJSONObject("credentialSubject");
+        if (subject != null) {
+            for (String f : FIELDS) {
+                if (subject.has(f)) {
+                    sees.put(f, subject.get(f).toString());
+                }
+            }
+        }
+        return out.put("accepted", accepted).put("headline", headline).put("reason", reason).put("checks", checks)
+                .put("changes", pixelChanges).put("sees", sees).put("issuer", vc.optString("issuer"))
+                .put("markedPng", CertificateImage.toPngBase64(marked)).put("timings", timings);
+    }
+
+    /**
+     * Cancel a certificate on the (simulated) blockchain. Body: {"credentialId":..., "by":"issuer"|"holder"}.
+     * "issuer": the college revokes a wrongly issued certificate. "holder": the student reports it lost.
+     */
+    public synchronized JSONObject revoke(JSONObject body) {
+        String id = body.optString("credentialId", "");
+        Holder student = wallets.get(id);
+        Issuer issuer = issuedBy.get(id);
+        if (ledger == null || student == null || issuer == null) {
+            throw new IllegalStateException("Issue a certificate first.");
+        }
+        boolean byHolder = "holder".equals(body.optString("by", "issuer"));
+        long t = System.nanoTime();
+        try {
+            if (byHolder) {
+                student.reportLost(id);
+            } else {
+                issuer.revoke(id, PPSSI.ledger.Ledger.ISSUER_REVOKED);
+            }
+        } catch (PPSSI.ledger.LedgerException e) {
+            throw new IllegalStateException("This certificate is already cancelled (" + e.getMessage() + ").");
+        }
+        long ns = System.nanoTime() - t;
+        return new JSONObject().put("ok", true).put("by", byHolder ? "holder" : "issuer")
+                .put("message", byHolder
+                        ? "The student published this certificate's key with a proof of ownership (RevocationRegistry.reportLost)."
+                        : "The college published this certificate's key (RevocationRegistry.revokeByIssuer).")
+                .put("revocations", ledger.revocations(issuer.did()).size())
+                .put("timings", new JSONArray().put(timing(byHolder ? "Report lost (smart contract)" : "Revoke (smart contract)", ns)));
+    }
+
+    private static JSONObject check(String name, boolean ok, String detail) {
+        return new JSONObject().put("name", name).put("ok", ok).put("detail", detail);
+    }
+
+    private static List<String> labels(List<String> fields) {
+        List<String> out = new ArrayList<>();
+        for (String f : fields) {
+            out.add(switch (f) {
+                case "name" -> "name";
+                case "rollNumber" -> "roll number";
+                case "degree" -> "degree";
+                case "graduationYear" -> "graduation year";
+                default -> f;
+            });
+        }
+        return out;
     }
 
     private static JSONObject change(String field, String before, String after, boolean sent) {

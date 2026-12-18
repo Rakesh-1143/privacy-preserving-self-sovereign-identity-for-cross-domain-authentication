@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PPSSI-CDA vs DisIMS: live demo</title>
+<title>PPSSI-CDA: Privacy-Preserving Self-Sovereign Identity for Cross-Domain Authentication</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="wizard.css">
 </head>
 <body>
 
@@ -16,131 +17,208 @@
   <div class="titles">
     <h1>PPSSI-CDA</h1>
     <p class="subtitle">Privacy-Preserving Self-Sovereign Identity for Cross-Domain Authentication</p>
-    <p class="tagline">Live demo: the existing work (DisIMS) and the proposed work (PPSSI-CDA) run the same story, side by side. Every result on this page comes from the real Java code.</p>
+    <p class="tagline">A certificate issued by one organisation can be checked and trusted by any other organisation, while the user shares only what is needed. Every result on these pages comes from the real Java code and smart-contract rules.</p>
   </div>
 </header>
 
-<section class="roles" aria-label="Roles in the story">
-  <div class="role" data-role="college"><span class="icon" data-icon="college"></span><div><b>College</b><small>JNTUA, issues the degree</small></div></div>
-  <div class="arrow">&rarr;</div>
-  <div class="role" data-role="student"><span class="icon" data-icon="student"></span><div><b>Student</b><small>Asha, keeps it in a wallet</small></div></div>
-  <div class="arrow">&rarr;</div>
-  <div class="role" data-role="bank"><span class="icon" data-icon="bank"></span><div><b>Bank</b><small>SBI, checks it (finance domain)</small></div></div>
+<nav class="stepper" id="stepper" aria-label="Pages"></nav>
+
+<main class="pages">
+
+<!-- 1 -->
+<section class="page" data-title="Proposed system">
+  <h2>1. The proposed system</h2>
+  <p class="lead">Hospitals, colleges, banks and government offices all need to check identities, but each keeps users' data in its own central database. PPSSI-CDA lets the user own the identity and decide what to share, and lets an organisation in one domain trust a certificate from another domain.</p>
+  <div class="features">
+    <div class="feature"><b>Cross-domain checking</b><span>A degree from a college (education domain) is checked and trusted by a bank (finance domain).</span><small>Verifier.java, DIDResolver.java</small></div>
+    <div class="feature"><b>Common digital ID formats</b><span>W3C Decentralized Identifiers (did:ppssi:&lt;domain&gt;:&lt;org&gt;) and W3C Verifiable Credentials that every organisation can read.</span><small>did/, vc/, DIDRegistry.sol</small></div>
+    <div class="feature"><b>Method to verify between organisations</b><span>An on-chain Trust Registry: domains are admitted, issuers are accredited, and each domain says which other domains it trusts.</span><small>TrustRegistry.sol, DomainAuthority.java</small></div>
+    <div class="feature"><b>Strong privacy</b><span>Only the asked fields are shown, a new pseudonym is used every time, and each proof works for one verifier, one time.</span><small>Holder.java, CredentialPI show/check</small></div>
+    <div class="feature"><b>Smart-contract cancellation</b><span>The college cancels a wrong certificate, the student cancels a lost one, and every verifier sees it at once.</span><small>RevocationRegistry.sol</small></div>
+    <div class="feature new"><b>Certificate photo check</b><span>The certificate is also a picture with the signed credential hidden inside it. Upload a picture and the bank says VALID, TAMPERED or FAKE.</span><small>CertificateImage.java</small></div>
+  </div>
+  <div class="roles-strip">
+    <div class="role"><span class="icon" data-icon="college"></span><div><b>College</b><small>JNTUA, education domain, issues the degree</small></div></div>
+    <div class="arrow">&rarr;</div>
+    <div class="role"><span class="icon" data-icon="student"></span><div><b>Student</b><small>keeps it in a private wallet</small></div></div>
+    <div class="arrow">&rarr;</div>
+    <div class="role"><span class="icon" data-icon="bank"></span><div><b>Bank</b><small>SBI, finance domain, checks it</small></div></div>
+  </div>
+  <figure class="arch"><img src="architecture.png" alt="PPSSI-CDA system architecture: presentation layer, SSI roles, cryptography layer and blockchain ledger layer"><figcaption>System architecture</figcaption></figure>
 </section>
 
-<nav class="tabs" aria-label="Demo parts">
-  <button class="tab active" data-tab="steps">Step-by-step comparison</button>
-  <button class="tab" data-tab="try">Try it yourself: issue and check a certificate</button>
-</nav>
-
-<div id="tab-steps">
-<section class="controls">
-  <div class="disclose">
-    <span class="label">What the bank asks to see:</span>
-    <label><input type="checkbox" value="name"> name</label>
-    <label><input type="checkbox" value="rollNumber"> roll number</label>
-    <label><input type="checkbox" value="degree" checked> degree</label>
-    <label><input type="checkbox" value="cgpa"> CGPA</label>
-    <label><input type="checkbox" value="graduationYear" checked> graduation year</label>
-  </div>
-  <div class="buttons">
-    <button id="btnNext" class="primary">Run next step</button>
-    <button id="btnAll">Run all steps</button>
-    <button id="btnReset" class="ghost">Reset</button>
-  </div>
+<!-- 2 -->
+<section class="page" data-title="Domains and organisations" hidden>
+  <h2>2. Set up the domains and organisations</h2>
+  <p class="lead">A consortium admits three domains (education, finance, healthcare). Each domain authority publishes its public parameters as a DID document. The college and the bank publish their own DIDs and keys, and the finance domain decides to trust degrees from the education domain.</p>
+  <button class="primary" data-run="2">Run setup</button>
+  <div class="step-cards" data-steps="1,2"></div>
 </section>
 
-<section class="systems">
-  <div class="sys-head disims">
-    <h2>Existing work: DisIMS</h2>
-    <p>One identity system for everybody. No DIDs, no trust rules between domains, no revocation in its code, and a proof can be sent again to any verifier.</p>
-    <div class="total" id="totalDisims">Total time: 0 ms</div>
-  </div>
-  <div class="sys-gap"></div>
-  <div class="sys-head ppssi">
-    <h2>Proposed work: PPSSI-CDA</h2>
-    <p>Many domains (education, finance, healthcare). W3C DIDs and Verifiable Credentials, on-chain trust and revocation registries, proofs bound to one bank and one nonce.</p>
-    <div class="total" id="totalPpssi">Total time: 0 ms</div>
-  </div>
-</section>
-
-<main id="flow" class="flow"></main>
-
-<section class="summary">
-  <h2>What the reviewers should notice</h2>
-  <p class="hint">Fills in as the steps run.</p>
-  <table>
-    <thead><tr><th>Property</th><th>DisIMS</th><th>PPSSI-CDA</th></tr></thead>
-    <tbody id="summaryBody"></tbody>
-  </table>
-</section>
-
-</div>
-
-<div id="tab-try" hidden>
-<section class="try-intro">
-  <h2>Try it yourself</h2>
-  <p>Type any student's details. The college signs them as a W3C Verifiable Credential with the real DisIMS algorithm, the student keeps it in a wallet, and SBI bank (finance domain, a different domain from the college) checks it. Then change a value in the certificate and send it again: the bank should reject it.</p>
-</section>
-
-<section class="try-grid">
-  <div class="try-card" id="tryCollege">
-    <div class="try-head"><span class="icon" data-icon="college"></span><div><b>1. College issues</b><small>Education domain</small></div></div>
-    <label class="fld">Issued by
-      <select id="tIssuer">
-        <option value="jntua">JNTUA (accredited university)</option>
-        <option value="fake-univ">Fake University (not accredited)</option>
-      </select>
-    </label>
-    <label class="fld">Student name <input id="tName" maxlength="80" placeholder="e.g. Asha Reddy"></label>
-    <label class="fld">Roll number <input id="tRoll" maxlength="80" placeholder="e.g. 21001A0501"></label>
-    <label class="fld">Degree <input id="tDegree" maxlength="80" placeholder="e.g. B.Tech CSE"></label>
-    <label class="fld">Graduation year <input id="tYear" maxlength="4" inputmode="numeric" placeholder="e.g. 2027"></label>
-    <button id="tIssue" class="primary wide">Sign and issue certificate</button>
-    <div class="try-msg" id="tIssueMsg"></div>
-  </div>
-
-  <div class="try-card" id="tryWallet">
-    <div class="try-head"><span class="icon" data-icon="student"></span><div><b>2. Student's wallet</b><small>The digital certificate (W3C VC)</small></div></div>
-    <div class="empty" id="tWalletEmpty">Issue a certificate first. It will appear here.</div>
-    <div id="tWalletBody" hidden>
-      <div class="issued-line" id="tIssuedLine"></div>
-      <textarea id="tVc" spellcheck="false" aria-label="Certificate (you can edit it)"></textarea>
-      <div class="tamper">
-        <span class="label">Change a value:</span>
-        <select id="tField">
-          <option value="graduationYear">graduation year</option>
-          <option value="degree">degree</option>
-          <option value="name">name</option>
-          <option value="rollNumber">roll number</option>
+<!-- 3 -->
+<section class="page" data-title="College issues" hidden>
+  <h2>3. The college issues a digital certificate</h2>
+  <p class="lead">Type a student's details. The college signs them as a W3C Verifiable Credential and also produces the certificate picture, with the signed credential hidden inside its security strip.</p>
+  <div class="two">
+    <div class="panel">
+      <label class="fld">Issued by
+        <select id="tIssuer">
+          <option value="jntua">JNTUA (accredited by the education domain)</option>
+          <option value="fake-univ">Fake University (has a DID, never accredited)</option>
         </select>
-        <input id="tNewValue" maxlength="80" placeholder="new value, e.g. 2020">
-        <button id="tApply" class="small">Change it</button>
-        <button id="tRestore" class="small ghost">Restore original</button>
+      </label>
+      <label class="fld">Student name <input id="tName" maxlength="80" value="Asha Reddy"></label>
+      <label class="fld">Roll number <input id="tRoll" maxlength="80" value="21001A0501"></label>
+      <label class="fld">Degree <input id="tDegree" maxlength="80" value="B.Tech CSE"></label>
+      <label class="fld">Graduation year <input id="tYear" maxlength="4" inputmode="numeric" value="2026"></label>
+      <button id="tIssue" class="primary wide">Sign and issue certificate</button>
+      <div class="try-msg" id="tIssueMsg"></div>
+    </div>
+    <div class="panel">
+      <div class="empty" id="certEmpty">The certificate picture appears here after issuing.</div>
+      <div id="certBody" hidden>
+        <div class="issued-line" id="tIssuedLine"></div>
+        <img id="certImg" class="cert" alt="Issued certificate">
+        <div class="row-buttons">
+          <a id="certDownload" class="btn" download="certificate.png">Download certificate (PNG)</a>
+        </div>
       </div>
-      <div class="try-msg" id="tWalletMsg"></div>
     </div>
   </div>
+</section>
 
-  <div class="try-card" id="tryBank">
-    <div class="try-head"><span class="icon" data-icon="bank"></span><div><b>3. Bank verifies</b><small>SBI, finance domain</small></div></div>
-    <div class="share">
-      <span class="label">Share with the bank only:</span>
-      <label><input type="checkbox" value="name"> name</label>
-      <label><input type="checkbox" value="rollNumber"> roll number</label>
-      <label><input type="checkbox" value="degree" checked> degree</label>
-      <label><input type="checkbox" value="graduationYear" checked> graduation year</label>
+<!-- 4 -->
+<section class="page" data-title="Student wallet" hidden>
+  <h2>4. The student keeps it in a private wallet</h2>
+  <p class="lead">The wallet checked the college's signature (DisIMS UserVerify) before accepting it. The student now chooses which fields the bank may see. Everything else stays hidden in the wallet.</p>
+  <div class="need-cert empty" hidden>Issue a certificate on page 3 first.</div>
+  <div class="two has-cert">
+    <div class="panel">
+      <h3>Signed W3C Verifiable Credential</h3>
+      <pre id="walletVc" class="vc"></pre>
     </div>
-    <button id="tVerify" class="primary wide" disabled>Send to bank and verify</button>
+    <div class="panel">
+      <h3>Share with the bank only</h3>
+      <div class="share-list" id="shareList">
+        <label><input type="checkbox" value="name"> <span>Student name</span> <em data-v="name"></em></label>
+        <label><input type="checkbox" value="rollNumber"> <span>Roll number</span> <em data-v="rollNumber"></em></label>
+        <label><input type="checkbox" value="degree" checked> <span>Degree</span> <em data-v="degree"></em></label>
+        <label><input type="checkbox" value="graduationYear" checked> <span>Graduation year</span> <em data-v="graduationYear"></em></label>
+      </div>
+      <p class="hint">Selective disclosure: the wallet proves the unticked fields are signed too, without revealing them.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section class="page" data-title="Bank verifies" hidden>
+  <h2>5. A bank in another domain verifies it</h2>
+  <p class="lead">SBI (finance domain) asks for the certificate with a one-time nonce. The wallet makes a fresh proof bound to the bank's DID and that nonce. The bank checks it using only public, on-chain data.</p>
+  <div class="need-cert empty" hidden>Issue a certificate on page 3 first.</div>
+  <div class="has-cert">
+    <button id="tVerify" class="primary">Send to SBI bank and verify</button>
     <div id="tResult"></div>
   </div>
 </section>
+
+<!-- 6 -->
+<section class="page" data-title="Photo check" hidden>
+  <h2>6. Certificate photo check: is this picture real or fake?</h2>
+  <p class="lead">Upload a certificate picture. The bank reads the signed credential hidden in it, checks the college's signature, trust and revocation, then compares every pixel with what the college signed. Edited areas are boxed in red.</p>
+  <div class="two">
+    <div class="panel">
+      <h3>Choose a picture</h3>
+      <div class="photo-actions">
+        <button id="pOriginal" class="primary" disabled>Check the issued certificate</button>
+        <label class="btn file">Upload a picture&hellip;<input id="pFile" type="file" accept="image/png,image/jpeg"></label>
+      </div>
+      <div class="forge">
+        <h4>Make a forged copy (like editing it in Paint)</h4>
+        <div class="tamper">
+          <select id="fField">
+            <option value="graduationYear">graduation year</option>
+            <option value="degree">degree</option>
+            <option value="name">name</option>
+            <option value="rollNumber">roll number</option>
+          </select>
+          <input id="fValue" maxlength="40" placeholder="new value, e.g. 2020">
+          <button id="fApply" class="small" disabled>Paint it on the picture</button>
+        </div>
+        <div class="row-buttons">
+          <button id="fCheck" class="small primary" disabled>Check the forged copy</button>
+          <a id="fDownload" class="btn small" download="forged-certificate.png" hidden>Download forged copy</a>
+        </div>
+        <canvas id="forgeCanvas" width="1200" height="850" hidden></canvas>
+      </div>
+      <img id="pPreview" class="cert" alt="Picture to check" hidden>
+    </div>
+    <div class="panel">
+      <h3>Bank's answer</h3>
+      <div id="pResult"><div class="empty">Choose a picture on the left.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 7 -->
+<section class="page" data-title="Privacy" hidden>
+  <h2>7. Privacy across domains</h2>
+  <p class="lead">Asha's degree is shown to the bank twice: each visit uses a new pseudonym, so the visits cannot be linked. Then a hospital (healthcare domain) gives Asha a medical certificate: the bank refuses it, because the finance domain only trusts what it chose to trust (degrees from education).</p>
+  <button class="primary" data-run="6">Run the privacy steps</button>
+  <div class="step-cards" data-steps="3,4,5,6"></div>
+</section>
+
+<!-- 8 -->
+<section class="page" data-title="Attacks stopped" hidden>
+  <h2>8. Attacks are stopped</h2>
+  <p class="lead">A copied proof is sent again or forwarded to another bank, the degree is changed to PhD, and a fake university issues a degree. Each one is rejected.</p>
+  <button class="primary" data-run="9">Run the attacks</button>
+  <div class="step-cards" data-steps="7,8,9"></div>
+</section>
+
+<!-- 9 -->
+<section class="page" data-title="Cancel certificates" hidden>
+  <h2>9. Smart contracts cancel lost or wrong certificates</h2>
+  <p class="lead">The college cancels a wrongly issued certificate, the student reports a lost one, and the re-issued degree works again. You can also cancel the certificate you issued on page 3 and check its picture again.</p>
+  <button class="primary" data-run="12">Run the cancellation steps</button>
+  <div class="step-cards" data-steps="10,11,12"></div>
+  <div class="panel own-revoke">
+    <h3>Cancel your own certificate</h3>
+    <div class="need-cert empty" hidden>Issue a certificate on page 3 first.</div>
+    <div class="has-cert">
+      <div class="row-buttons">
+        <button id="rIssuer" class="small">College revokes it (wrong certificate)</button>
+        <button id="rHolder" class="small">Student reports it lost</button>
+        <button id="rCheck" class="small primary">Check the certificate picture again</button>
+      </div>
+      <div id="rResult"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 -->
+<section class="page" data-title="Results" hidden>
+  <h2>10. Results</h2>
+  <p class="lead">What each page showed, from the code's own answers. Rows fill in as you go.</p>
+  <table class="results">
+    <thead><tr><th>Proposed feature</th><th>Shown on page</th><th>Result</th></tr></thead>
+    <tbody id="resultsBody"></tbody>
+  </table>
+  <div class="totals" id="totals"></div>
+  <p class="hint">Automated tests: <b>mvn test</b> (Java, including the photo check) and <b>npx hardhat test</b> in contracts/ (Solidity registries).</p>
+</section>
+
+</main>
+
+<div class="nav-bar">
+  <button id="prev" class="ghost">&larr; Back</button>
+  <span id="pageNo"></span>
+  <button id="next" class="primary">Next &rarr;</button>
 </div>
 
 <footer>
-  DisIMS: Li et al., IEEE TDSC 2026 (original algorithms, unchanged). PPSSI-CDA runs on an in-memory ledger that enforces the same rules as its Solidity contracts. Student data is made up.
+  PPSSI-CDA research prototype. Built on the DisIMS anonymous-credential algorithms (Li et al., IEEE TDSC 2026), which run underneath. The demo ledger enforces the same rules as the Solidity contracts. Student data is made up.
 </footer>
 
-<script src="app.js"></script>
+<script src="wizard.js"></script>
 </body>
 </html>
