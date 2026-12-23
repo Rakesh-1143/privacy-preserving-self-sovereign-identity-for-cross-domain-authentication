@@ -147,6 +147,14 @@ public class Holder {
      * verifier's DID and nonce.
      */
     public String present(JSONObject request) {
+        return present(request, null);
+    }
+
+    /**
+     * Same as {@link #present(JSONObject)}, but with the credential the holder chose
+     * (null: the newest credential of the requested type that has the requested attributes).
+     */
+    public String present(JSONObject request, String credentialId) {
         String type = request.getString("credentialType");
         Set<String> wanted = new LinkedHashSet<>();
         wanted.add(VCFormat.ATTR_TYPE);
@@ -155,7 +163,7 @@ public class Holder {
         for (int i = 0; i < req.length(); i++) {
             wanted.add(req.getString(i));
         }
-        Stored s = find(type, wanted);
+        Stored s = credentialId == null ? find(type, wanted) : byId(credentialId);
         DIDResolver.ResolvedIssuer issuer = resolver.resolveIssuer(s.issuerDid);
 
         // disclosed attributes, in the order they appear in the credential (DisIMS Show requirement)
@@ -223,6 +231,15 @@ public class Holder {
             }
         }
         throw new IllegalStateException(name + " holds no " + type + " with attributes " + wanted);
+    }
+
+    private Stored byId(String credentialId) {
+        for (Stored s : wallet) {
+            if (credentialId.equals(s.vc.getString("id"))) {
+                return s;
+            }
+        }
+        throw new IllegalArgumentException("no credential " + credentialId);
     }
 
     /** Lost certificate: publish this credential's key pk_c with a proof that the holder owns it. */

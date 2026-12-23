@@ -91,4 +91,17 @@ public class WebDemoTest {
                 .put("credential", fake.getString("credential")).put("disclose", shown));
         assertEquals("UNTRUSTED ISSUER", fr.getString("headline"));
     }
+
+    @Test
+    public void allEightBaseAlgorithmsRunFromTheWebsite() {
+        JSONObject r = BaseAlgorithms.runAll();
+        org.json.JSONArray a = r.getJSONArray("algorithms");
+        String[] names = { "Setup", "CKeyGen", "UKeyGen", "Issue", "UserVerify", "Show", "Check", "MintVerify" };
+        assertEquals(names.length, a.length());
+        for (int i = 0; i < names.length; i++) {
+            assertEquals(names[i], a.getJSONObject(i).getString("name"));
+            assertTrue(names[i] + " should pass", a.getJSONObject(i).getBoolean("ok"));
+        }
+        assertTrue(r.getBoolean("allPassed"));
+    }
 }
