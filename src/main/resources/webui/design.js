@@ -8,7 +8,7 @@
   const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 
   // Page index of each live page, so "See it run" links land on the right page.
-  const PAGE = { network: 3, issue: 4, verify: 5, photo: 6, security: 7 };
+  const PAGE = { network: 3, issue: 5, verify: 7, photo: 7, security: 8 };
 
   const ORIGIN = {
     base: { label: "DisIMS", cls: "o-base", title: "Taken from the base paper as it is" },
@@ -106,8 +106,8 @@
       steps: [
         { t: "Format", f: "W3C VP with one VC of type DisIMSSelectiveDisclosureProof2026", o: "new", r: "not a W3C presentation" },
         { t: "Binding", f: "domain = my DID; nonce N is open, single use, not expired", o: "new", r: "replayed or forwarded" },
-        { t: "Issuer DID", f: "resolve Z and params<sub>dI</sub> from DIDRegistry", o: "new", r: "unknown issuer or fake domain" },
-        { t: "Trust", f: "isAccredited(issuer, T) &and; isTrusted(d<sub>V</sub>, d<sub>I</sub>, T)", o: "new", r: "fake university or untrusted domain" },
+        { t: "Issuer DID", f: "resolve Z and params<sub>dI</sub> from DIDRegistry", o: "new", r: "unknown issuer or domain" },
+        { t: "Trust", f: "isAccredited(issuer, T) &and; isTrusted(d<sub>V</sub>, d<sub>I</sub>, T)", o: "new", r: "issuer not accredited, or domain not trusted" },
         { t: "Disclosure and expiry", f: "all of R shown, no unproven claims, not expired", o: "new", r: "missing field or expired" },
         { t: "DisIMS Check", f: "S<sup>s</sup>(e(c&prime;<sub>0</sub>,g)/e(w,c&prime;<sub>1</sub>))<sup>f</sup> = Y,&nbsp; W<sup>s</sup>pk<sub>UA</sub><sup>f</sup> = X, &hellip;", o: "base", r: "altered or forged" },
         { t: "DisIMS Revoke", f: "for each pk<sub>c</sub> on RevocationRegistry: e(pk<sub>UA</sub>, g) = e(pk<sub>c</sub>, W) ?", o: "ext", r: "revoked" },
@@ -188,7 +188,7 @@
         { t: "Check the key part", f: "e(c<sub>0</sub>, g) = mpk<sub>CA</sub><sup>&beta;</sup> &middot; e(w, c<sub>1</sub>)" },
         { t: "Check the attribute part", f: "e(&prod;c<sub>3,i</sub>, g) = e(&prod;c<sub>2,i</sub><sup>A<sub>i</sub></sup>, u) &middot; e(&prod;c<sub>2,i</sub>, h) &middot; e(c<sub>1</sub>, v)<sup>n</sup>" },
       ],
-      ours: "Run by the student's wallet before it stores a credential (P4, last step).",
+      ours: "Run by the holder's wallet before it stores a credential (P4, last step).",
       code: ["Credential.userVerify()"] },
     { n: 6, name: "Show", run: "verify",
       input: ["params, mpk<sub>CA</sub>, c, sk<sub>U</sub>", "attributes to reveal A<sub>V</sub> &sube; A"], output: ["(c&prime;, A<sub>V</sub>, &pi;<sub>c</sub>, pk<sub>UA</sub>)"],
@@ -226,25 +226,25 @@
 
   const PHASES = [
     { n: 1, name: "Setup", who: "Consortium, domain authorities", alg: 1, run: "network",
-      what: ["Consortium admits education, finance and healthcare", "Each domain publishes its DisIMS parameters as a DID document"],
+      what: ["Consortium admits education, healthcare, finance and government", "Each domain publishes its DisIMS parameters as a DID document"],
       contracts: ["TrustRegistry", "DIDRegistry"] },
     { n: 2, name: "Register", who: "Issuers, verifiers, authorities", alg: 2, run: "network",
-      what: ["JNTUA publishes its key Z in its DID document", "Education authority accredits JNTUA for degrees", "SBI registers its DID"],
+      what: ["Any organisation registers: issuers publish key Z in a DID document", "Its domain authority approves its application (accreditation)", "Verifying organisations register their DIDs"],
       contracts: ["DIDRegistry", "TrustRegistry"] },
-    { n: 3, name: "Trust", who: "Finance authority", alg: 3, run: "network",
-      what: ["Finance accepts DegreeCredential from education", "Health data is not accepted by finance"],
+    { n: 3, name: "Trust", who: "Each domain authority", alg: 3, run: "network",
+      what: ["A domain chooses which credential types of other domains it accepts", "Example: finance accepts degrees, not medical records"],
       contracts: ["TrustRegistry"] },
-    { n: 4, name: "Issue", who: "JNTUA and student wallet", alg: 4, run: "issue",
-      what: ["Wallet makes a fresh key and proves it owns it", "JNTUA signs the degree (DisIMS Issue) as a W3C VC", "Wallet checks it (UserVerify)"],
+    { n: 4, name: "Issue", who: "Issuer organisation and holder wallet", alg: 4, run: "issue",
+      what: ["Wallet makes a fresh key and proves it owns it", "The issuer signs the credential (DisIMS Issue) as a W3C VC", "Wallet checks it (UserVerify)"],
       contracts: [] },
-    { n: 5, name: "Present", who: "SBI and student wallet", alg: 5, run: "verify",
-      what: ["SBI asks for degree and year, with a nonce", "Wallet reveals only those, under a new pseudonym"],
+    { n: 5, name: "Present", who: "Verifier organisation and holder wallet", alg: 5, run: "verify",
+      what: ["The verifier asks for some details, with a nonce", "Wallet reveals only those, under a new pseudonym"],
       contracts: [] },
-    { n: 6, name: "Verify", who: "SBI (finance domain)", alg: 6, run: "verify",
+    { n: 6, name: "Verify", who: "Verifier (any other domain)", alg: 6, run: "verify",
       what: ["Resolve the issuer and its domain from the blockchain", "Check trust, the DisIMS proof and revocation", "Accept or reject"],
       contracts: ["DIDRegistry", "TrustRegistry", "RevocationRegistry"] },
-    { n: 7, name: "Revoke", who: "JNTUA or the student", alg: 7, run: "security",
-      what: ["JNTUA cancels a wrong certificate", "The student reports a lost one, with a proof", "Later presentations of it are rejected"],
+    { n: 7, name: "Revoke", who: "Issuer or holder", alg: 7, run: "security",
+      what: ["The issuer cancels a wrong certificate", "The holder reports a lost one, with a proof", "Later presentations of it are rejected"],
       contracts: ["RevocationRegistry"] },
   ];
 
@@ -252,10 +252,10 @@
   const BW = 150, BH = 64, TOP = 34, LY = 330, LH = 72;
   const ACT = {
     cons: { x: 20, label: "Consortium", sub: "admits domains" },
-    auth: { x: 205, label: "Domain authority", sub: "edu · finance · health" },
-    iss: { x: 390, label: "JNTUA", sub: "issuer · education" },
-    hold: { x: 575, label: "Student wallet", sub: "holder" },
-    ver: { x: 760, label: "SBI bank", sub: "verifier · finance" },
+    auth: { x: 205, label: "Domain authority", sub: "one per domain" },
+    iss: { x: 390, label: "Issuer org", sub: "college · hospital · office" },
+    hold: { x: 575, label: "Holder wallet", sub: "person" },
+    ver: { x: 760, label: "Verifier org", sub: "any other domain" },
   };
   const CON = {
     did: { x: 110, w: 230, label: "DIDRegistry", sub: "DID documents, keys, params" },
@@ -273,13 +273,13 @@
     [1, down("cons", "trust"), "admit domain", ...mid("cons", "trust", 0.42)],
     [1, down("auth", "did"), "publish params", ...mid("auth", "did", 0.6)],
     [2, down("iss", "did"), "DID + key Z", ...mid("iss", "did", 0.55)],
-    [2, down("auth", "trust", 10), "accredit JNTUA", ...mid("auth", "trust", 0.4)],
+    [2, down("auth", "trust", 10), "accredit issuer", ...mid("auth", "trust", 0.4)],
     [2, down("ver", "did"), "register DID", ...mid("ver", "did", 0.25)],
-    [3, down("auth", "trust", 10), "finance trusts education", ...mid("auth", "trust", 0.45)],
+    [3, down("auth", "trust", 10), "trust rule", ...mid("auth", "trust", 0.45)],
     [4, `M${ax("hold") - 20} ${TOP + BH} Q${(ax("iss") + ax("hold")) / 2} ${TOP + BH + 120} ${ax("iss") + 20} ${TOP + BH}`, "pk_c + proof", (ax("iss") + ax("hold")) / 2, TOP + BH + 76],
     [4, `M${ax("iss") + 40} ${TOP + BH} Q${(ax("iss") + ax("hold")) / 2} ${TOP + BH + 50} ${ax("hold") - 40} ${TOP + BH}`, "signed VC", (ax("iss") + ax("hold")) / 2, TOP + BH + 22],
     [5, `M${ax("ver") - 40} ${TOP + BH} Q${(ax("ver") + ax("hold")) / 2} ${TOP + BH + 50} ${ax("hold") + 40} ${TOP + BH}`, "request + nonce", (ax("ver") + ax("hold")) / 2, TOP + BH + 22],
-    [5, `M${ax("hold") + 20} ${TOP + BH} Q${(ax("ver") + ax("hold")) / 2} ${TOP + BH + 120} ${ax("ver") - 20} ${TOP + BH}`, "VP (degree, year)", (ax("ver") + ax("hold")) / 2, TOP + BH + 76],
+    [5, `M${ax("hold") + 20} ${TOP + BH} Q${(ax("ver") + ax("hold")) / 2} ${TOP + BH + 120} ${ax("ver") - 20} ${TOP + BH}`, "VP (chosen details)", (ax("ver") + ax("hold")) / 2, TOP + BH + 76],
     [6, up("did", "ver", -30), "resolve DIDs", ...mid("ver", "did", 0.3)],
     [6, up("trust", "ver", -10), "trust rules", ...mid("ver", "trust", 0.52)],
     [6, up("rev", "ver", 10), "revocations", ...mid("ver", "rev", 0.72)],

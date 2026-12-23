@@ -121,10 +121,10 @@ Every DID registration, accreditation, trust rule and revocation is then a real 
 every lookup is a contract call through web3j (`PPSSI/ledger/EthereumLedger.java`). The local
 accounts written to `ppssi-eth.properties` are Hardhat's public test accounts. To use Sepolia, like
 the DisIMS experiment, add a `sepolia` network to `hardhat.config.js`, deploy there, and put your own
-funded account keys in the properties file as `account.0.privateKey` ... `account.9.privateKey`
+funded account keys in the properties file as `account.0.privateKey`, `account.1.privateKey` and so on (the web portals use one account per organisation and wallet)
 (keep that file out of Git; it is already in `.gitignore`).
 
-### 5. Web interface (dashboard)
+### 5. Web interface (role portals)
 
 ```bash
 mvn -U compile exec:java -Dexec.mainClass=webui.DemoServer
@@ -132,22 +132,45 @@ mvn -U compile exec:java -Dexec.mainClass=webui.DemoServer
 
 Then open http://localhost:8080 in a browser (to use another port: `-Dexec.args=9090`). Stop it with Ctrl+C.
 
-A dashboard with a sidebar and 9 pages (Back / Next, the sidebar, or the arrow keys). It shows only the
-proposed PPSSI-CDA work; the original DisIMS algorithms still run underneath.
+To run the portals on the real smart contracts, start a local chain and deploy as in step 4, then:
 
-| Page | What it shows | Code that runs |
-|---|---|---|
-| 1. Overview | live counters (domains, certificates, verifications, threats blocked, revoked) and the six features | |
-| 2. Workflow | the 7 phases (Setup, Register, Trust, Issue, Present, Verify, Revoke) on one diagram of the roles and the 3 smart contracts; Play animates them; DisIMS vs PPSSI-CDA table | |
-| 3. Algorithms | the 8 base-paper algorithms (D1-D8: Setup, CKeyGen, UKeyGen, Issue, UserVerify, Show, Check, MintVerify) and the 8 PPSSI-CDA algorithms (P1-P8), each with input, steps, output and the code that runs it; **Run all 8** runs D1-D8 live on the original DisIMS classes | `BaseAlgorithms`, `POST /api/disims/algorithms` |
-| 4. Network | education, finance and healthcare domains, DIDs and the trust rule | `PPSSIScenario` steps 1-2 |
-| 5. Issue | the college signs a student's details: W3C VC + certificate image (PNG) | `TryItLab.issue`, `CertificateImage` |
-| 6. Verify | the student picks what to share; SBI (finance) verifies across domains | `TryItLab.verify`, `Verifier` |
-| 7. Photo check | upload a certificate image: **VALID**, **TAMPERED** (edited area boxed in red), **FAKE**, **UNTRUSTED ISSUER** | `TryItLab.verifyPhoto` |
-| 8. Security | privacy, attack and revocation tests; revoke your own certificate and re-check it (**REVOKED**) | steps 3-12, `TryItLab.revoke` |
-| 9. Results | every feature with PASS / FAIL from the code's own answers | |
+```bash
+mvn -q compile exec:java -Dexec.mainClass=webui.DemoServer -Dexec.args="8080 ppssi-eth.properties"
+```
 
-Screenshots of every page are in `docs/screenshots/`.
+Every organisation and wallet then gets its own funded Hardhat account (60 are written by `deploy.js`),
+and every registration, accreditation, trust rule and revocation is an Ethereum transaction.
+
+The site works like the real system: **each party has its own portal, and no outcome is preset.**
+Any organisation of any domain can register, apply and issue its own credential types; the verifier's
+answer comes only from its 7 checks on the signatures and on what is written in the registries.
+
+| Page | Who uses it | What they do | Code |
+|---|---|---|---|
+| 1. Overview | | the problem, the proposed system and the six features | |
+| 2. Workflow | | the 7 phases on one diagram of the roles and the 3 smart contracts; DisIMS vs PPSSI-CDA table | `design.js` |
+| 3. Algorithms | | the 8 base-paper algorithms (D1-D8) and the 8 PPSSI-CDA algorithms (P1-P8); **Run all 8** runs D1-D8 live on the original DisIMS classes | `BaseAlgorithms` |
+| 4. Consortium | consortium admin | admits new domains (education, healthcare, finance, government are admitted at start), suspends a domain, sees all organisations; **Load sample network** registers 4 issuers and 2 verifiers through the same actions | `Portal.admitDomain` |
+| 5. Domain authority | one authority per domain | approves or rejects accreditation applications, withdraws accreditation, chooses which credential types of other domains it accepts | `Portal.decide`, `Portal.setTrust` |
+| 6. Organisation | college, hospital, government office, bank... | registers (new DID + key Z), applies for accreditation, fills in and signs holders' requests, revokes | `Portal.registerOrg`, `Portal.issue` |
+| 7. Holder wallet | a person | requests credentials (fresh key + Schnorr proof), keeps them, downloads the certificate picture, reports a lost one, answers a verifier's request and chooses what to share | `Holder`, `Portal.respond` |
+| 8. Verifier | any organisation of any domain | asks for a credential type and only the details it needs (fresh nonce); sees the verdict and every check; checks an uploaded certificate picture | `Verifier.verify`, `Portal.photo` |
+| 9. Attack tests | | the automated test suite (privacy, replay, altered degree, unaccredited issuer, revocation) and a forgery tool that edits a certificate picture and sends it to a verifier | `PPSSIScenario` |
+| 10. Blockchain | | every smart-contract transaction the portals made: contract, function, sender, arguments, result | `LoggingLedger` |
+
+Credential types (`CredentialCatalog.java`): Degree Certificate (education), Medical Fitness
+Certificate (healthcare), Bank Account Certificate (finance), Citizen Identity Certificate (government).
+
+Possible verdicts, all derived from the registries and signatures: **VALID**, **UNKNOWN ISSUER**,
+**ISSUER NOT ACCREDITED**, **DOMAIN NOT TRUSTED**, **WRONG CERTIFICATE**, **MISSING DETAILS**,
+**REQUEST EXPIRED / REPLAY REJECTED**, **EXPIRED**, **TAMPERED**, **REVOKED**.
+
+What is still simulated: by default the registries are an in-memory ledger with the same rules as the
+Solidity contracts (use the Hardhat option above for real transactions); data is not kept after a
+restart; one server hosts all the portals (in real use each party runs its own); the wallet answers a
+request on the same site instead of scanning a QR code on a phone.
+
+Screenshots are in `docs/screenshots/`.
 
 #### How the certificate photo check works
 
@@ -182,7 +205,9 @@ API: `POST /api/try/issue`, `/api/try/verify`, `/api/try/photo` (`{"image":"data
 
 ## Test results (this build)
 
-- Java: 32 tests pass (`mvn test`): 4 check the original DisIMS algorithms and the new context
+- Java: 34 tests pass (`mvn test`), including `PortalTest`, which runs the portals end to end
+  (registration, rejected accreditation, four credential types, trust rules, revocation by issuer
+  and holder, picture check): 4 check the original DisIMS algorithms and the new context
   binding, 20 cover the cross-domain features and attacks, 4 run the 12 scenario steps, the server and
   the issue / verify / tamper / fake-issuer cases, 3 cover the certificate photo check (genuine, edited,
   unsigned, JPEG copy, fake university, issuer revocation, holder "lost" report), plus the original

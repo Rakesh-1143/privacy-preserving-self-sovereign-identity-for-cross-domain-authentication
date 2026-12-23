@@ -66,7 +66,7 @@ public class EthereumLedger implements Ledger {
     public Account account(int i, String name) {
         String key = props.getProperty("account." + i + ".privateKey");
         if (key == null) {
-            throw new IllegalArgumentException("no account." + i + ".privateKey in properties");
+            throw new IllegalArgumentException("no account." + i + ".privateKey in properties: every organisation and wallet needs its own funded account (deploy.js writes 60 on a local Hardhat chain)");
         }
         return new Account(name, Credentials.create(key).getAddress(), key);
     }

@@ -20,6 +20,10 @@ const ICONS = {
   flow: P('<rect x="3" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="16" width="7" height="5" rx="1.5"/><path d="M6.5 8v4.5h11V16"/><path d="M15 13.5l2.5 2.5 2.5-2.5"/>'),
   code: P('<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/>'),
   plus: P('<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/>'),
+  office: P('<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M2 21h20M8 7h4M8 11h4M8 15h4"/>'),
+  wallet: P('<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2M6 6l9-3 2 3"/>'),
+  search: P('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2M8.5 11l2 2 3.5-3.5"/>'),
+  chain: P('<rect x="2" y="9" width="6" height="6" rx="1.2"/><rect x="9" y="9" width="6" height="6" rx="1.2"/><rect x="16" y="9" width="6" height="6" rx="1.2"/><path d="M8 12h1M15 12h1"/>'),
 };
 
 const STEP_TITLES = {
@@ -31,46 +35,17 @@ const STEP_TITLES = {
   6: "Untrusted domain refused",
   7: "Replayed / forwarded proof",
   8: "Degree altered to PhD",
-  9: "Fake university",
-  10: "College revokes wrong certificate",
-  11: "Student reports lost certificate",
+  9: "Issuer without accreditation",
+  10: "Issuer revokes a wrong certificate",
+  11: "Holder reports a lost certificate",
   12: "Re-issued certificate accepted",
 };
 
-const SHORT = { 5: "New pseudonym on every visit", 6: "Health certificate refused by finance", 7: "Replay and forwarding refused",
-  8: "Altered degree refused", 9: "Fake university refused", 10: "Revoked certificate refused",
-  11: "Lost certificate refused", 12: "New certificate accepted" };
-
-const FIELD_LABEL = { name: "Name", rollNumber: "Roll number", degree: "Degree", graduationYear: "Year",
-  issuer: "Issuer", expirationDate: "Expiry", "picture size": "Image size" };
-
-// Results table: feature -> page index where it is shown.
-const RESULTS = [
-  { key: "setup", label: "Multi-domain network with W3C DIDs", page: 3 },
-  { key: "issue", label: "Signed W3C Verifiable Credential", page: 4 },
-  { key: "verify", label: "Cross-domain verification", page: 5 },
-  { key: "disclose", label: "Selective disclosure", page: 5 },
-  { key: "photoValid", label: "Genuine certificate image accepted", page: 6 },
-  { key: "photoTamper", label: "Edited certificate image detected", page: 6 },
-  { key: "photoFake", label: "Unsigned / fake image rejected", page: 6 },
-  { key: "s5", label: "Unlinkable presentations", page: 7 },
-  { key: "s6", label: "Per-domain trust rules", page: 7 },
-  { key: "s7", label: "Replay protection", page: 7 },
-  { key: "s8", label: "Tamper detection", page: 7 },
-  { key: "s9", label: "Fake issuer rejection", page: 7 },
-  { key: "s10", label: "Issuer revocation", page: 7 },
-  { key: "s11", label: "Holder revocation (lost)", page: 7 },
-  { key: "s12", label: "Re-issue after revocation", page: 7 },
-];
-
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-const state = {
-  page: 0, nextStep: 1, cert: null, forged: null, results: {}, totalMs: 0,
-  stats: { domains: 0, issued: 0, verified: 0, blocked: 0, revoked: 0 },
-};
+const state = { page: 0, nextStep: 1 };
 
 async function post(path, body) {
   try {
@@ -82,26 +57,13 @@ async function post(path, body) {
   }
 }
 
-function record(key, ok, text) {
-  state.results[key] = { ok, text };
-  renderResults();
-}
-
-function addTime(timings) {
-  for (const t of timings || []) state.totalMs += t.ms;
-}
-
-function bump(k, n = 1) {
-  state.stats[k] += n;
-  renderKpis();
-}
-
 // ---------------------------------------------------------------- navigation
 
 const pages = $$(".page");
 
 function buildNav() {
   $("#stepper").innerHTML = pages.map((p, i) =>
+    (i === 0 || pages[i - 1].dataset.group !== p.dataset.group ? `<div class="nav-group">${esc(p.dataset.group || "")}</div>` : "") +
     `<button class="nav-item" data-page="${i}"><span class="ni">${ICONS[p.dataset.icon] || ""}</span>
       <span>${esc(p.dataset.title)}</span><span class="nn">${i + 1}</span></button>`).join("");
   $("#stepper").addEventListener("click", (e) => {
@@ -113,43 +75,20 @@ function buildNav() {
 function go(i) {
   state.page = Math.max(0, Math.min(pages.length - 1, i));
   pages.forEach((p, k) => (p.hidden = k !== state.page));
-  $$(".nav-item").forEach((d, k) => {
-    d.classList.toggle("active", k === state.page);
-    d.classList.toggle("done", k < state.page);
-  });
+  $$(".nav-item").forEach((d, k) => d.classList.toggle("active", k === state.page));
   $("#prev").disabled = state.page === 0;
   $("#next").hidden = state.page === pages.length - 1;
-  $("#crumb").textContent = `Step ${state.page + 1} of ${pages.length}`;
+  $("#crumb").textContent = `${pages[state.page].dataset.group || ""} · ${state.page + 1} of ${pages.length}`;
   $("#pageTitle").textContent = pages[state.page].dataset.title;
-  refreshCertBlocks();
   window.scrollTo({ top: 0 });
   history.replaceState(null, "", `#${state.page + 1}`);
+  document.dispatchEvent(new CustomEvent("ppssi:page", { detail: pages[state.page] }));
 }
 
 window.ppssiGo = (el) => go(pages.indexOf(el));
+window.ppssiGoId = (id) => go(pages.indexOf(document.getElementById(id)));
 
-function refreshCertBlocks() {
-  const has = !!state.cert;
-  $$(".need-cert").forEach((e) => (e.hidden = has));
-  $$(".has-cert").forEach((e) => (e.hidden = !has));
-}
-
-// ---------------------------------------------------------------- KPIs
-
-function renderKpis() {
-  const s = state.stats;
-  const html = [
-    ["Domains", s.domains, ""],
-    ["Certificates issued", s.issued, ""],
-    ["Verifications", s.verified, "good"],
-    ["Threats blocked", s.blocked, "bad"],
-    ["Revoked", s.revoked, ""],
-  ].map(([k, v, c]) => `<div class="kpi ${v ? c : ""}"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
-  $("#kpis").innerHTML = html;
-  $("#kpis2").innerHTML = html;
-}
-
-// ---------------------------------------------------------------- scenario tests
+// ---------------------------------------------------------------- automated attack tests
 
 function stepCard(n) {
   let card = $(`#step-${n}`);
@@ -166,6 +105,7 @@ function checksHtml(checks) {
   return `<ul class="checks">${checks.map((c) => `<li><span class="${c.ok ? "ok" : "bad"}">${c.ok ? "&#10003;" : "&#10007;"}</span>
     <span><span class="name">${esc(c.name)}</span> <span class="d">${esc(c.detail)}</span></span></li>`).join("")}</ul>`;
 }
+window.ppssiChecks = checksHtml;
 
 function badgeClass(r) {
   if (r.assessment === "info") return "info";
@@ -211,207 +151,12 @@ async function runSteps(last, button) {
     renderStep(n, r);
     if (!r.ok) break;
     state.nextStep++;
-    state.totalMs += r.totalMs;
-    if (n === 2) {
-      state.stats.domains = 3;
-      renderKpis();
-      record("setup", true, "3 domains · DIDs registered · finance trusts education");
-    }
-    if (n >= 6 && n <= 11 && r.verdict === "REJECTED") bump("blocked");
-    if (n === 10 || n === 11) bump("revoked");
-    if (n >= 5) record(`s${n}`, r.assessment === "ok", `${r.verdict} · ${SHORT[n]}`);
-    await new Promise((res) => setTimeout(res, 150));
+    await new Promise((res) => setTimeout(res, 120));
   }
   if (button) button.textContent = "Completed";
 }
 
-// ---------------------------------------------------------------- issue
-
-async function issue() {
-  const msg = $("#tIssueMsg");
-  msg.className = "msg";
-  msg.textContent = "Signing...";
-  $("#tIssue").disabled = true;
-  const r = await post("/api/try/issue", {
-    issuer: $("#tIssuer").value,
-    claims: { name: $("#tName").value, rollNumber: $("#tRoll").value, degree: $("#tDegree").value,
-      graduationYear: $("#tYear").value },
-  });
-  $("#tIssue").disabled = false;
-  if (!r.ok) {
-    msg.className = "msg bad";
-    msg.textContent = r.error;
-    return;
-  }
-  state.cert = r;
-  state.forged = null;
-  addTime(r.timings);
-  bump("issued");
-  const total = r.timings.reduce((a, t) => a + t.ms, 0);
-  msg.textContent = `Signed in ${total.toFixed(0)} ms`;
-  const src = "data:image/png;base64," + r.certificatePng;
-  $("#certEmpty").hidden = true;
-  $("#certBody").hidden = false;
-  $("#certImg").src = src;
-  $("#certDownload").href = src;
-  $("#certDownload").hidden = false;
-  $("#tIssuedLine").innerHTML = `<span class="pill good">&#10003; Signed</span><span class="pill good">&#10003; Wallet verified</span>
-    <span class="pill">${esc(r.issuer)}</span>` +
-    (r.accredited ? '<span class="pill good">Accredited</span>' : '<span class="pill warn">Not accredited</span>');
-  $("#walletVc").textContent = r.credential;
-  $$("#shareList em").forEach((e) => (e.textContent = r.claims[e.dataset.v] || ""));
-  $("#tResult").innerHTML = '<div class="empty"><span class="icon">' + ICONS.bank + "</span>Awaiting verification</div>";
-  $("#pOriginal").disabled = false;
-  $("#fApply").disabled = false;
-  $("#fCheck").disabled = true;
-  $("#fDownload").hidden = true;
-  $("#rResult").innerHTML = "";
-  if (r.accredited) record("issue", true, `Issued by ${r.issuerName} · wallet check passed`);
-  refreshCertBlocks();
-}
-
-// ---------------------------------------------------------------- verify
-
-function verdict(r, sub) {
-  return `<div class="verdict ${r.accepted ? "valid" : "invalid"}"><div class="vi">${r.accepted ? "&#10003;" : "&#10007;"}</div>
-    <div><div class="vt">${esc(r.headline)}</div><div class="vs">${esc(sub || r.reason)}</div></div></div>`;
-}
-
-async function verify() {
-  if (!state.cert) return;
-  const out = $("#tResult");
-  out.innerHTML = '<div class="empty">Verifying...</div>';
-  const disclose = $$("#shareList input:checked").map((i) => i.value);
-  const r = await post("/api/try/verify", { credentialId: state.cert.credentialId, credential: state.cert.credential, disclose });
-  if (!r.ok) {
-    out.innerHTML = `<div class="msg bad">${esc(r.error)}</div>`;
-    return;
-  }
-  addTime(r.timings);
-  bump(r.accepted ? "verified" : "blocked");
-  const seen = Object.entries(r.sees).map(([k, v]) => `<span class="chip seen">${esc(FIELD_LABEL[k] || k)}: ${esc(v)}</span>`).join("") ||
-    "<span class='chip hidden'>Validity only</span>";
-  const hid = r.hidden.map((k) => `<span class="chip hidden">${esc(FIELD_LABEL[k] || k)}</span>`).join("") || "<span class='chip hidden'>None</span>";
-  const ms = r.timings.reduce((a, t) => a + t.ms, 0);
-  out.innerHTML = verdict(r, r.accepted ? `Verified by SBI (finance) in ${ms.toFixed(0)} ms` : r.reason) +
-    `<div class="sees"><div><h4>Shared</h4>${seen}</div><div><h4>Private</h4>${hid}</div></div>
-     ${checksHtml(r.checks)}
-     <details class="raw"><summary>Presentation (W3C VP)</summary><pre>${esc(r.presentation)}</pre></details>`;
-  record("verify", r.accepted, r.accepted ? "Accepted by SBI (finance) from JNTUA (education)" : r.headline);
-  if (r.accepted) record("disclose", true, `Shared: ${Object.keys(r.sees).map((k) => FIELD_LABEL[k]).join(", ") || "none"} · Private: ${r.hidden.map((k) => FIELD_LABEL[k]).join(", ") || "none"}`);
-}
-
-// ---------------------------------------------------------------- photo check
-
-async function checkPhoto(dataUrl, target = "#pResult") {
-  const out = $(target);
-  if (target === "#pResult") {
-    $("#pPreview").src = dataUrl;
-    $("#pPreview").hidden = false;
-  }
-  out.innerHTML = '<div class="empty">Analysing image...</div>';
-  const r = await post("/api/try/photo", { image: dataUrl });
-  if (!r.ok) {
-    out.innerHTML = `<div class="msg bad">${esc(r.error)}</div>`;
-    return r;
-  }
-  addTime(r.timings);
-  bump(r.accepted ? "verified" : "blocked");
-  let html = verdict(r);
-  if (target === "#pResult") html += `<img class="cert" src="data:image/png;base64,${r.markedPng}" alt="Analysed image">`;
-  if (r.changes.length) {
-    html += `<div class="sec-title">Modified regions</div>${r.changes.map((c) =>
-      `<span class="chip red">${c.fields.length ? c.fields.map((f) => esc(FIELD_LABEL[f] || f)).join(", ") : "Image region"}</span>`).join("")}`;
-  }
-  if (Object.keys(r.sees).length) {
-    html += `<div class="sec-title">Signed values</div>${Object.entries(r.sees).map(([k, v]) =>
-      `<span class="chip seen">${esc(FIELD_LABEL[k] || k)}: ${esc(v)}</span>`).join("")}`;
-  }
-  html += `<details class="raw"><summary>Verification checks (${r.checks.length})</summary>${checksHtml(r.checks)}</details>`;
-  out.innerHTML = html;
-  if (r.headline === "VALID") record("photoValid", true, "VALID · signature, trust, revocation and pixels match");
-  if (r.headline === "TAMPERED") record("photoTamper", true, `TAMPERED · ${r.changes.map((c) => c.fields.map((f) => FIELD_LABEL[f] || f).join(", ") || "region").join("; ")} flagged`);
-  if (r.headline === "FAKE" || r.headline === "UNTRUSTED ISSUER") record("photoFake", true, `${r.headline} · rejected`);
-  return r;
-}
-
-function fileToDataUrl(file) {
-  return new Promise((res, rej) => {
-    const fr = new FileReader();
-    fr.onload = () => res(fr.result);
-    fr.onerror = rej;
-    fr.readAsDataURL(file);
-  });
-}
-
-function loadImage(src) {
-  return new Promise((res, rej) => {
-    const img = new Image();
-    img.onload = () => res(img);
-    img.onerror = rej;
-    img.src = src;
-  });
-}
-
-// Paints a new value over one field of the issued image, as a forger would in an image editor.
-async function forge() {
-  if (!state.cert) return;
-  const field = $("#fField").value;
-  const value = $("#fValue").value.trim() || (field === "graduationYear" ? "2020" : "PhD");
-  const c = $("#forgeCanvas");
-  const g = c.getContext("2d");
-  const img = await loadImage("data:image/png;base64," + state.cert.certificatePng);
-  g.drawImage(img, 0, 0);
-  const [x, y, w, h] = state.cert.fieldBoxes[field];
-  const size = { name: 44, degree: 36, rollNumber: 26, graduationYear: 26 }[field];
-  g.font = `bold ${size}px serif`;
-  const left = field === "graduationYear" || field === "rollNumber";
-  const fw = Math.max(w, g.measureText(value).width + 12);
-  g.fillStyle = "#fbf8f0";
-  g.fillRect(left ? x : x + w / 2 - fw / 2, y, fw, h);
-  g.fillStyle = "#1b2a4a";
-  g.textAlign = left ? "left" : "center";
-  g.textBaseline = "alphabetic";
-  g.fillText(value, left ? x + 6 : x + w / 2, y + h - (size > 30 ? 14 : 10));
-  const url = c.toDataURL("image/png");
-  state.forged = url;
-  $("#pPreview").src = url;
-  $("#pPreview").hidden = false;
-  $("#fDownload").href = url;
-  $("#fDownload").hidden = false;
-  $("#fCheck").disabled = false;
-  $("#pResult").innerHTML = `<div class="empty"><span class="icon">${ICONS.image}</span>Edited image ready · ${esc(FIELD_LABEL[field])} → ${esc(value)}</div>`;
-}
-
-// ---------------------------------------------------------------- own revocation
-
-async function revoke(by) {
-  if (!state.cert) return;
-  const r = await post("/api/try/revoke", { credentialId: state.cert.credentialId, by });
-  const out = $("#rResult");
-  if (!r.ok) {
-    out.innerHTML = `<div class="msg bad">${esc(r.error)}</div>`;
-    return;
-  }
-  addTime(r.timings);
-  bump("revoked");
-  out.innerHTML = `<div class="badges"><span class="pill good">&#10003; ${by === "holder" ? "Reported lost" : "Revoked by college"} on-chain</span>
-    <span class="pill">${r.revocations} revocation entr${r.revocations === 1 ? "y" : "ies"}</span></div>`;
-}
-
-// ---------------------------------------------------------------- results
-
-function renderResults() {
-  $("#resultsBody").innerHTML = RESULTS.map((row) => {
-    const r = state.results[row.key];
-    const badge = !r ? '<span class="badge wait">PENDING</span>'
-      : `<span class="badge ${r.ok ? "ok" : "bad"}">${r.ok ? "PASS" : "FAIL"}</span>`;
-    return `<tr><td><b>${esc(row.label)}</b></td><td class="res">${badge} ${r ? esc(r.text) : ""}</td>
-      <td><a href="#${row.page + 1}" data-go="${row.page}">Open &rarr;</a></td></tr>`;
-  }).join("");
-}
-
-// ---------------------------------------------------------------- wiring
+// ---------------------------------------------------------------- start
 
 function loadLogo() {
   const img = $("#logo");
@@ -425,30 +170,16 @@ function loadLogo() {
   tryNext();
 }
 
-async function start() {
+function start() {
   $$("[data-icon]").forEach((el) => {
     if (!el.classList.contains("page")) el.innerHTML = ICONS[el.dataset.icon] || "";
   });
   buildNav();
   loadLogo();
-  await post("/api/ppssi/reset");
-  await post("/api/try/reset");
+  post("/api/ppssi/reset");
   $("#prev").onclick = () => go(state.page - 1);
   $("#next").onclick = () => go(state.page + 1);
   $$("[data-run]").forEach((b) => (b.onclick = () => runUpTo(+b.dataset.run, b)));
-  $("#tIssue").onclick = issue;
-  $("#tVerify").onclick = verify;
-  $("#pOriginal").onclick = () => state.cert && checkPhoto("data:image/png;base64," + state.cert.certificatePng);
-  $("#pFile").onchange = async (e) => {
-    const f = e.target.files[0];
-    if (f) checkPhoto(await fileToDataUrl(f));
-    e.target.value = "";
-  };
-  $("#fApply").onclick = forge;
-  $("#fCheck").onclick = () => state.forged && checkPhoto(state.forged);
-  $("#rIssuer").onclick = () => revoke("issuer");
-  $("#rHolder").onclick = () => revoke("holder");
-  $("#rCheck").onclick = () => state.cert && checkPhoto("data:image/png;base64," + state.cert.certificatePng, "#rResult");
   document.addEventListener("click", (e) => {
     const a = e.target.closest("[data-go]");
     if (a) {
@@ -461,8 +192,6 @@ async function start() {
     if (e.key === "ArrowRight") go(state.page + 1);
     if (e.key === "ArrowLeft") go(state.page - 1);
   });
-  renderKpis();
-  renderResults();
   const fromHash = parseInt(location.hash.slice(1), 10);
   go(Number.isFinite(fromHash) ? fromHash - 1 : 0);
 }

@@ -29,7 +29,7 @@
   <main class="pages">
 
   <!-- 1 Overview -->
-  <section class="page" data-title="Overview" data-icon="grid">
+  <section class="page" data-title="Overview" data-group="Project design" data-icon="grid">
     <div class="hero">
       <div>
         <div class="eyebrow">PPSSI-CDA</div>
@@ -38,12 +38,23 @@
         <button class="primary lg" data-go="1">Start &rarr;</button>
       </div>
       <div class="hero-flow">
-        <div class="hf"><span class="icon" data-icon="college"></span><b>College</b><small>Education</small></div>
+        <div class="hf"><span class="icon" data-icon="college"></span><b>Issuer</b><small>College · hospital · office</small></div>
         <div class="hf-line"></div>
-        <div class="hf"><span class="icon" data-icon="student"></span><b>Student</b><small>Wallet</small></div>
+        <div class="hf"><span class="icon" data-icon="student"></span><b>Holder</b><small>Personal wallet</small></div>
         <div class="hf-line"></div>
-        <div class="hf"><span class="icon" data-icon="bank"></span><b>Bank</b><small>Finance</small></div>
+        <div class="hf"><span class="icon" data-icon="bank"></span><b>Verifier</b><small>Any other domain</small></div>
       </div>
+    </div>
+    <div class="es-ps">
+      <div class="panel es"><div class="io-k">Existing system &middot; DisIMS (IEEE TDSC 2026)</div>
+        <ul><li>Self-sovereign identity with anonymous credentials on blockchain</li>
+        <li>Selective disclosure, unlinkable proofs, revocation</li>
+        <li class="lim">Works only inside one system: another organisation cannot check its certificates</li></ul></div>
+      <div class="es-arrow">&rarr;</div>
+      <div class="panel ps"><div class="io-k">Proposed system &middot; PPSSI-CDA</div>
+        <ul><li>Certificates from one domain verified by any other domain</li>
+        <li>W3C DID and Verifiable Credential formats, on-chain trust registry</li>
+        <li>Replay-proof presentations, per-credential keys, smart-contract revocation</li></ul></div>
     </div>
     <div class="kpis" id="kpis"></div>
     <div class="tiles">
@@ -57,151 +68,114 @@
   </section>
 
   <!-- 2 Workflow -->
-  <section class="page" data-title="Workflow" data-icon="flow" hidden>
+  <section class="page" data-title="Workflow" data-group="Project design" data-icon="flow" hidden>
     <div id="workflowPage"></div>
   </section>
 
   <!-- 3 Algorithms -->
-  <section class="page" data-title="Algorithms" data-icon="code" hidden>
+  <section class="page" data-title="Algorithms" data-group="Project design" data-icon="code" hidden>
     <div id="algorithmsPage"></div>
   </section>
 
-  <!-- 4 Network -->
-  <section class="page" data-title="Network" data-icon="network" hidden>
-    <div class="toolbar"><span class="sub">Domains, organisations and trust rules</span><button class="primary" data-run="2">Initialise network</button></div>
-    <div class="domains">
-      <div class="domain"><div class="dtag edu">Education</div><div class="org"><span class="icon sm" data-icon="college"></span>JNTUA</div><small>Issuer</small></div>
-      <div class="domain"><div class="dtag fin">Finance</div><div class="org"><span class="icon sm" data-icon="bank"></span>SBI</div><small>Verifier</small></div>
-      <div class="domain"><div class="dtag hlt">Healthcare</div><div class="org"><span class="icon sm" data-icon="plus"></span>Apollo</div><small>Issuer</small></div>
+  <!-- 4 Consortium -->
+  <section class="page" data-title="Consortium" data-group="Portals" data-icon="globe" hidden>
+    <div class="role-bar"><span class="role-tag">Consortium admin</span><span class="sub">Admits domains into the network. Cannot issue or verify.</span>
+      <span class="ledger-pill" data-ledger></span></div>
+    <div class="kpis" id="kpis2"></div>
+    <div class="panel">
+      <div class="panel-head"><h3>Domains</h3>
+        <form class="inline-form" id="admitForm"><input id="admitName" maxlength="40" placeholder="New domain, e.g. transport"><button class="primary small">Admit domain</button></form></div>
+      <table class="tbl" id="domainTable"></table>
     </div>
-    <div class="step-cards" data-steps="1,2"></div>
-  </section>
-
-  <!-- 5 Issue -->
-  <section class="page" data-title="Issue" data-icon="college" hidden>
-    <div class="two">
-      <div class="panel">
-        <h3>Certificate details</h3>
-        <label class="fld">Issuer
-          <select id="tIssuer">
-            <option value="jntua">JNTUA · accredited</option>
-            <option value="fake-univ">Fake University · not accredited</option>
-          </select>
-        </label>
-        <label class="fld">Student name<input id="tName" maxlength="80" value="Asha Reddy"></label>
-        <div class="fld-row">
-          <label class="fld">Roll number<input id="tRoll" maxlength="80" value="21001A0501"></label>
-          <label class="fld">Year<input id="tYear" maxlength="4" inputmode="numeric" value="2026"></label>
-        </div>
-        <label class="fld">Degree<input id="tDegree" maxlength="80" value="B.Tech CSE"></label>
-        <button id="tIssue" class="primary wide">Sign &amp; issue</button>
-        <div class="msg" id="tIssueMsg"></div>
-      </div>
-      <div class="panel">
-        <div class="panel-head"><h3>Certificate</h3><a id="certDownload" class="btn small" download="certificate.png" hidden>Download PNG</a></div>
-        <div class="empty" id="certEmpty"><span class="icon" data-icon="image"></span>No certificate yet</div>
-        <div id="certBody" hidden>
-          <div class="badges" id="tIssuedLine"></div>
-          <img id="certImg" class="cert" alt="Issued certificate">
-        </div>
-      </div>
+    <div class="panel mt">
+      <div class="panel-head"><h3>Registered organisations</h3><span class="row-buttons"><button class="primary small" id="seedBtn">Load sample network</button><button class="ghost small" id="resetAll">Reset network</button></span></div>
+      <table class="tbl" id="orgTable"></table>
     </div>
   </section>
 
-  <!-- 6 Verify -->
-  <section class="page" data-title="Verify" data-icon="bank" hidden>
-    <div class="need-cert empty" hidden><span class="icon" data-icon="college"></span>Issue a certificate first</div>
-    <div class="two has-cert">
-      <div class="panel">
-        <h3>Share with SBI</h3>
-        <div class="share-list" id="shareList">
-          <label><input type="checkbox" value="name"><span>Name</span><em data-v="name"></em></label>
-          <label><input type="checkbox" value="rollNumber"><span>Roll number</span><em data-v="rollNumber"></em></label>
-          <label><input type="checkbox" value="degree" checked><span>Degree</span><em data-v="degree"></em></label>
-          <label><input type="checkbox" value="graduationYear" checked><span>Year</span><em data-v="graduationYear"></em></label>
-        </div>
-        <button id="tVerify" class="primary wide">Verify</button>
-        <details class="raw"><summary>Credential (W3C VC)</summary><pre id="walletVc" class="vc"></pre></details>
-      </div>
-      <div class="panel">
-        <h3>Verification</h3>
-        <div id="tResult"><div class="empty"><span class="icon" data-icon="bank"></span>Awaiting verification</div></div>
-      </div>
+  <!-- 5 Domain authority -->
+  <section class="page" data-title="Domain authority" data-group="Portals" data-icon="shield" hidden>
+    <div class="role-bar"><span class="role-tag">Domain authority</span>
+      <label class="acting">Acting as <select id="daSel"></select></label>
+      <span class="ledger-pill" data-ledger></span></div>
+    <div class="two even">
+      <div class="panel"><h3>Accreditation applications</h3><div id="daApps"></div></div>
+      <div class="panel"><h3>Accredited issuers</h3><div id="daIssuers"></div></div>
     </div>
+    <div class="panel mt"><div class="panel-head"><h3 id="daTrustTitle">Trust rules</h3><span class="sub">Saved on the TrustRegistry</span></div>
+      <div id="daTrust" class="trust-grid"></div></div>
   </section>
 
-  <!-- 7 Photo -->
-  <section class="page" data-title="Photo check" data-icon="image" hidden>
-    <div class="two">
-      <div class="panel">
-        <h3>Certificate image</h3>
-        <label class="drop" id="drop">
-          <input id="pFile" type="file" accept="image/png,image/jpeg">
-          <span class="icon" data-icon="upload"></span>
-          <b>Upload certificate</b><small>PNG or JPG</small>
-        </label>
-        <div class="row-buttons">
-          <button id="pOriginal" class="ghost small" disabled>Use issued certificate</button>
-        </div>
-        <div class="forge">
-          <div class="forge-title">Forgery test</div>
-          <div class="tamper">
-            <select id="fField">
-              <option value="graduationYear">Year</option>
-              <option value="degree">Degree</option>
-              <option value="name">Name</option>
-              <option value="rollNumber">Roll number</option>
-            </select>
-            <input id="fValue" maxlength="40" placeholder="2020">
-            <button id="fApply" class="small ghost" disabled>Edit image</button>
-            <button id="fCheck" class="small primary" disabled>Check</button>
-            <a id="fDownload" class="btn small ghost" download="forged-certificate.png" hidden>Download</a>
-          </div>
-          <canvas id="forgeCanvas" width="1200" height="850" hidden></canvas>
-        </div>
-        <img id="pPreview" class="cert" alt="Selected image" hidden>
-      </div>
-      <div class="panel">
-        <h3>Result</h3>
-        <div id="pResult"><div class="empty"><span class="icon" data-icon="shield"></span>No image checked</div></div>
-      </div>
+  <!-- 6 Organisation (issuer) -->
+  <section class="page" data-title="Organisation" data-group="Portals" data-icon="office" hidden>
+    <div class="role-bar"><span class="role-tag">Organisation</span>
+      <label class="acting">Acting as <select id="orgSel"></select></label>
+      <button class="ghost small" id="orgNewBtn">+ Register organisation</button>
+      <span class="ledger-pill" data-ledger></span></div>
+    <div class="panel" id="orgRegister" hidden>
+      <h3>Register an organisation</h3>
+      <form class="reg-form" id="regForm">
+        <label class="fld">Name<input id="regName" maxlength="80" placeholder="e.g. Sri Venkateswara University"></label>
+        <label class="fld">Domain<select id="regDomain"></select></label>
+        <label class="fld">Role<select id="regRole"><option value="issuer">Issues certificates</option><option value="verifier">Verifies certificates</option></select></label>
+        <button class="primary">Create DID and register</button>
+      </form>
+      <div class="msg" id="regMsg"></div>
     </div>
+    <div id="orgBody"></div>
   </section>
 
-  <!-- 8 Security -->
-  <section class="page" data-title="Security" data-icon="shield" hidden>
-    <div class="toolbar"><span class="sub">Privacy, attack and revocation tests</span><button class="primary" data-run="12">Run all tests</button></div>
-    <div class="test-groups">
+  <!-- 7 Wallet -->
+  <section class="page" data-title="Holder wallet" data-group="Portals" data-icon="wallet" hidden>
+    <div class="role-bar"><span class="role-tag">Holder wallet</span>
+      <label class="acting">Wallet of <select id="wSel"></select></label>
+      <form class="inline-form" id="wForm"><input id="wName" maxlength="80" placeholder="Your name"><button class="ghost small">+ New wallet</button></form>
+      <span class="ledger-pill" data-ledger></span></div>
+    <div id="wBody"></div>
+  </section>
+
+  <!-- 8 Verifier -->
+  <section class="page" data-title="Verifier" data-group="Portals" data-icon="search" hidden>
+    <div class="role-bar"><span class="role-tag">Verifier</span>
+      <label class="acting">Acting as <select id="vSel"></select></label>
+      <span class="ledger-pill" data-ledger></span></div>
+    <div id="vBody"></div>
+  </section>
+
+  <!-- 9 Attack tests -->
+  <section class="page" data-title="Attack tests" data-group="Evaluation" data-icon="ban" hidden>
+    <div class="toolbar"><span class="sub">Automated test suite on its own test network: privacy, attacks and revocation</span><button class="primary" data-run="12">Run all tests</button></div>
+    <div class="test-groups four">
+      <div><h4>Setup</h4><div class="step-cards" data-steps="1,2"></div></div>
       <div><h4>Privacy</h4><div class="step-cards" data-steps="3,4,5,6"></div></div>
       <div><h4>Attacks</h4><div class="step-cards" data-steps="7,8,9"></div></div>
       <div><h4>Revocation</h4><div class="step-cards" data-steps="10,11,12"></div></div>
     </div>
-    <div class="panel own-revoke has-cert">
-      <div class="panel-head"><h3>Revoke your certificate</h3>
-        <div class="row-buttons">
-          <button id="rIssuer" class="small ghost">College revokes</button>
-          <button id="rHolder" class="small ghost">Student reports lost</button>
-          <button id="rCheck" class="small primary">Re-check image</button>
-        </div></div>
-      <div id="rResult"></div>
+    <div class="panel mt">
+      <div class="panel-head"><h3>Forgery attempt on a certificate picture</h3><span class="sub">What a holder could do with an image editor</span></div>
+      <div class="forge-row">
+        <label class="fld">Certificate<select id="fCert"></select></label>
+        <label class="fld">Field<select id="fField"></select></label>
+        <label class="fld">New value<input id="fValue" maxlength="40" placeholder="e.g. PhD"></label>
+        <label class="fld">Send to<select id="fVerifier"></select></label>
+        <button class="primary" id="fGo">Edit and send</button>
+      </div>
+      <canvas id="forgeCanvas" width="1200" height="850" hidden></canvas>
+      <div id="fResult"></div>
     </div>
   </section>
 
-  <!-- 9 Results -->
-  <section class="page" data-title="Results" data-icon="chart" hidden>
-    <div class="kpis" id="kpis2"></div>
-    <div class="panel">
-      <table class="results">
-        <thead><tr><th>Feature</th><th>Result</th><th></th></tr></thead>
-        <tbody id="resultsBody"></tbody>
-      </table>
-    </div>
+  <!-- 10 Blockchain -->
+  <section class="page" data-title="Blockchain" data-group="Evaluation" data-icon="chain" hidden>
+    <div class="role-bar"><span class="role-tag">Ledger</span><span class="sub">Every smart-contract transaction made by the portals</span><span class="ledger-pill" data-ledger></span></div>
+    <div class="panel"><table class="tbl tx" id="txTable"></table></div>
   </section>
 
   </main>
 </div>
 
 <script src="design.js"></script>
+<script src="portal.js"></script>
 <script src="wizard.js"></script>
 </body>
 </html>

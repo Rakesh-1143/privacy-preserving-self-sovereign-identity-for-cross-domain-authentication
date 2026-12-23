@@ -89,17 +89,37 @@ public final class CertificateImage {
 
         Map<String, Rectangle> boxes = new LinkedHashMap<>();
         String issuerName = issuerName(issuerDid);
+        String domain = issuerDid.startsWith("did:ppssi:") ? issuerDid.split(":")[2] : "";
+        String domainLabel = domain.isEmpty() ? "" : Character.toUpperCase(domain.charAt(0)) + domain.substring(1) + " domain  \u2022  ";
         centered(g, issuerName.toUpperCase(), new Font(Font.SERIF, Font.BOLD, 34), NAVY, 100);
-        centered(g, "Education domain  \u2022  " + issuerDid, new Font(Font.SANS_SERIF, Font.PLAIN, 16), GOLD, 130);
-        centered(g, "Degree Certificate", new Font(Font.SERIF, Font.BOLD | Font.ITALIC, 52), INK, 205);
-        centered(g, "This is to certify that", new Font(Font.SERIF, Font.PLAIN, 22), INK, 260);
-        boxes.put("name", centered(g, s.optString("name"), new Font(Font.SERIF, Font.BOLD, 44), NAVY, 320));
+        centered(g, domainLabel + issuerDid, new Font(Font.SANS_SERIF, Font.PLAIN, 16), GOLD, 130);
         Font label = new Font(Font.SERIF, Font.PLAIN, 22);
         Font value = new Font(Font.SERIF, Font.BOLD, 26);
-        boxes.put("rollNumber", pair(g, "Roll number:", s.optString("rollNumber"), label, value, 375));
-        centered(g, "has been awarded the degree of", label, INK, 425);
-        boxes.put("degree", centered(g, s.optString("degree"), new Font(Font.SERIF, Font.BOLD, 36), NAVY, 478));
-        boxes.put("graduationYear", pair(g, "Year of graduation:", s.optString("graduationYear"), label, value, 530));
+        String type = credentialType(vc);
+        if ("DegreeCredential".equals(type)) {
+            centered(g, "Degree Certificate", new Font(Font.SERIF, Font.BOLD | Font.ITALIC, 52), INK, 205);
+            centered(g, "This is to certify that", new Font(Font.SERIF, Font.PLAIN, 22), INK, 260);
+            boxes.put("name", centered(g, s.optString("name"), new Font(Font.SERIF, Font.BOLD, 44), NAVY, 320));
+            boxes.put("rollNumber", pair(g, "Roll number:", s.optString("rollNumber"), label, value, 375));
+            centered(g, "has been awarded the degree of", label, INK, 425);
+            boxes.put("degree", centered(g, s.optString("degree"), new Font(Font.SERIF, Font.BOLD, 36), NAVY, 478));
+            boxes.put("graduationYear", pair(g, "Year of graduation:", s.optString("graduationYear"), label, value, 530));
+        } else {
+            centered(g, CredentialCatalog.title(type), new Font(Font.SERIF, Font.BOLD | Font.ITALIC, 48), INK, 205);
+            centered(g, "This is to certify that", new Font(Font.SERIF, Font.PLAIN, 22), INK, 255);
+            boxes.put("name", centered(g, s.optString("name"), new Font(Font.SERIF, Font.BOLD, 42), NAVY, 312));
+            int y = 372;
+            for (String f : s.keySet().stream().sorted(java.util.Comparator.comparingInt(CredentialCatalog::order)).toList()) {
+                if (f.equals("name")) {
+                    continue;
+                }
+                boxes.put(f, pair(g, CredentialCatalog.label(f) + ":", s.optString(f), label, value, y));
+                y += 52;
+                if (y > 580) {
+                    break;
+                }
+            }
+        }
 
         Font small = new Font(Font.SANS_SERIF, Font.PLAIN, 14);
         g.setFont(small);
@@ -167,14 +187,28 @@ public final class CertificateImage {
         return new Rectangle(x + lw - 6, baseline - vm.getAscent() - 4, vw + 12, vm.getAscent() + vm.getDescent() + 8);
     }
 
+    /** Display names of organisations, registered when they create their DID (see {@link Portal}). */
+    static final Map<String, String> NAMES = new java.util.concurrent.ConcurrentHashMap<>();
+
     static String issuerName(String did) {
+        String n = NAMES.get(did);
+        if (n != null) {
+            return n;
+        }
         if (did.endsWith(":jntua")) {
             return "JNTUA";
         }
-        if (did.endsWith(":fake-univ")) {
-            return "Fake University";
-        }
         return did.substring(did.lastIndexOf(':') + 1);
+    }
+
+    private static String credentialType(JSONObject vc) {
+        org.json.JSONArray t = vc.optJSONArray("type");
+        for (int i = 0; t != null && i < t.length(); i++) {
+            if (!"VerifiableCredential".equals(t.optString(i))) {
+                return t.optString(i);
+            }
+        }
+        return "";
     }
 
     // ------------------------------------------------------------------ hidden data
