@@ -17,6 +17,8 @@ const ICONS = {
   shield: P('<path d="M12 3l8 3v6c0 4.5-3.3 8.3-8 9-4.7-.7-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>'),
   chart: P('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
   upload: P('<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>'),
+  flow: P('<rect x="3" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="16" width="7" height="5" rx="1.5"/><path d="M6.5 8v4.5h11V16"/><path d="M15 13.5l2.5 2.5 2.5-2.5"/>'),
+  code: P('<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/>'),
   plus: P('<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/>'),
 };
 
@@ -44,21 +46,21 @@ const FIELD_LABEL = { name: "Name", rollNumber: "Roll number", degree: "Degree",
 
 // Results table: feature -> page index where it is shown.
 const RESULTS = [
-  { key: "setup", label: "Multi-domain network with W3C DIDs", page: 1 },
-  { key: "issue", label: "Signed W3C Verifiable Credential", page: 2 },
-  { key: "verify", label: "Cross-domain verification", page: 3 },
-  { key: "disclose", label: "Selective disclosure", page: 3 },
-  { key: "photoValid", label: "Genuine certificate image accepted", page: 4 },
-  { key: "photoTamper", label: "Edited certificate image detected", page: 4 },
-  { key: "photoFake", label: "Unsigned / fake image rejected", page: 4 },
-  { key: "s5", label: "Unlinkable presentations", page: 5 },
-  { key: "s6", label: "Per-domain trust rules", page: 5 },
-  { key: "s7", label: "Replay protection", page: 5 },
-  { key: "s8", label: "Tamper detection", page: 5 },
-  { key: "s9", label: "Fake issuer rejection", page: 5 },
-  { key: "s10", label: "Issuer revocation", page: 5 },
-  { key: "s11", label: "Holder revocation (lost)", page: 5 },
-  { key: "s12", label: "Re-issue after revocation", page: 5 },
+  { key: "setup", label: "Multi-domain network with W3C DIDs", page: 3 },
+  { key: "issue", label: "Signed W3C Verifiable Credential", page: 4 },
+  { key: "verify", label: "Cross-domain verification", page: 5 },
+  { key: "disclose", label: "Selective disclosure", page: 5 },
+  { key: "photoValid", label: "Genuine certificate image accepted", page: 6 },
+  { key: "photoTamper", label: "Edited certificate image detected", page: 6 },
+  { key: "photoFake", label: "Unsigned / fake image rejected", page: 6 },
+  { key: "s5", label: "Unlinkable presentations", page: 7 },
+  { key: "s6", label: "Per-domain trust rules", page: 7 },
+  { key: "s7", label: "Replay protection", page: 7 },
+  { key: "s8", label: "Tamper detection", page: 7 },
+  { key: "s9", label: "Fake issuer rejection", page: 7 },
+  { key: "s10", label: "Issuer revocation", page: 7 },
+  { key: "s11", label: "Holder revocation (lost)", page: 7 },
+  { key: "s12", label: "Re-issue after revocation", page: 7 },
 ];
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -123,6 +125,8 @@ function go(i) {
   window.scrollTo({ top: 0 });
   history.replaceState(null, "", `#${state.page + 1}`);
 }
+
+window.ppssiGo = (el) => go(pages.indexOf(el));
 
 function refreshCertBlocks() {
   const has = !!state.cert;

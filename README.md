@@ -132,18 +132,20 @@ mvn -U compile exec:java -Dexec.mainClass=webui.DemoServer
 
 Then open http://localhost:8080 in a browser (to use another port: `-Dexec.args=9090`). Stop it with Ctrl+C.
 
-A dashboard with a sidebar and 7 pages (Back / Next, the sidebar, or the arrow keys). It shows only the
+A dashboard with a sidebar and 9 pages (Back / Next, the sidebar, or the arrow keys). It shows only the
 proposed PPSSI-CDA work; the original DisIMS algorithms still run underneath.
 
 | Page | What it shows | Code that runs |
 |---|---|---|
 | 1. Overview | live counters (domains, certificates, verifications, threats blocked, revoked) and the six features | |
-| 2. Network | education, finance and healthcare domains, DIDs and the trust rule | `PPSSIScenario` steps 1-2 |
-| 3. Issue | the college signs a student's details: W3C VC + certificate image (PNG) | `TryItLab.issue`, `CertificateImage` |
-| 4. Verify | the student picks what to share; SBI (finance) verifies across domains | `TryItLab.verify`, `Verifier` |
-| 5. Photo check | upload a certificate image: **VALID**, **TAMPERED** (edited area boxed in red), **FAKE**, **UNTRUSTED ISSUER** | `TryItLab.verifyPhoto` |
-| 6. Security | privacy, attack and revocation tests; revoke your own certificate and re-check it (**REVOKED**) | steps 3-12, `TryItLab.revoke` |
-| 7. Results | every feature with PASS / FAIL from the code's own answers | |
+| 2. Workflow | the 7 phases (Setup, Register, Trust, Issue, Present, Verify, Revoke) on one diagram of the roles and the 3 smart contracts; Play animates them; DisIMS vs PPSSI-CDA table | |
+| 3. Algorithms | the 8 base-paper algorithms (D1-D8: Setup, CKeyGen, UKeyGen, Issue, UserVerify, Show, Check, MintVerify) and the 8 PPSSI-CDA algorithms (P1-P8), each with input, steps, output and the code that runs it; **Run all 8** runs D1-D8 live on the original DisIMS classes | `BaseAlgorithms`, `POST /api/disims/algorithms` |
+| 4. Network | education, finance and healthcare domains, DIDs and the trust rule | `PPSSIScenario` steps 1-2 |
+| 5. Issue | the college signs a student's details: W3C VC + certificate image (PNG) | `TryItLab.issue`, `CertificateImage` |
+| 6. Verify | the student picks what to share; SBI (finance) verifies across domains | `TryItLab.verify`, `Verifier` |
+| 7. Photo check | upload a certificate image: **VALID**, **TAMPERED** (edited area boxed in red), **FAKE**, **UNTRUSTED ISSUER** | `TryItLab.verifyPhoto` |
+| 8. Security | privacy, attack and revocation tests; revoke your own certificate and re-check it (**REVOKED**) | steps 3-12, `TryItLab.revoke` |
+| 9. Results | every feature with PASS / FAIL from the code's own answers | |
 
 Screenshots of every page are in `docs/screenshots/`.
 

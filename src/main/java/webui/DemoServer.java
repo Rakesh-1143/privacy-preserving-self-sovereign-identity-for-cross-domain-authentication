@@ -32,6 +32,7 @@ import com.sun.net.httpserver.HttpServer;
  * POST /api/{disims|ppssi}/reset, POST /api/reset, GET /api/state.
  * "Try it yourself": POST /api/try/issue, POST /api/try/verify, POST /api/try/photo (certificate picture check),
  * POST /api/try/revoke, POST /api/try/reset (see {@link TryItLab}).
+ * POST /api/disims/algorithms runs the eight base-paper algorithms once (see {@link BaseAlgorithms}).
  */
 public class DemoServer {
 
@@ -95,6 +96,8 @@ public class DemoServer {
                     }
                     default -> throw new NoSuchElementException();
                 };
+            } else if (p.length == 4 && p[2].equals("disims") && p[3].equals("algorithms")) {
+                out = BaseAlgorithms.runAll();
             } else if (p.length == 3 && p[2].equals("reset")) {
                 disims.reset();
                 ppssi.reset();
