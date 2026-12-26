@@ -106,7 +106,7 @@ public class CertificatePhotoTest {
                 .put("issuanceDate", "2026-12-26T10:42:02Z").put("expirationDate", "2031-12-26T00:00:00Z").put("credentialSubject", claims);
     }
 
-    /** Every value of every certificate type, painted over as the forgery tool does it, is found and named. */
+    /** Every value of every certificate type, painted over as the forgery tool does it, is found, and only that value is named. */
     @Test
     public void everyEditedFieldOfEveryTypeIsCaught() {
         for (CredentialCatalog.Type t : CredentialCatalog.all()) {
@@ -128,7 +128,9 @@ public class CertificatePhotoTest {
                 g.drawString("X", b.x + b.width / 2, b.y + b.height * 3 / 4);
                 g.dispose();
                 assertNotNull(CertificateImage.extract(img));
-                assertTrue(t.id() + " " + f, CertificateImage.compare(again, img).stream().anyMatch(x -> x.fields().contains(f)));
+                java.util.Set<String> named = new java.util.HashSet<>();
+                CertificateImage.compare(again, img).forEach(x -> named.addAll(x.fields()));
+                assertEquals(t.id(), java.util.Set.of(f), named);
             }
         }
     }
