@@ -2,13 +2,9 @@ package webui;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Font;
-import java.awt.FontMetrics;
-import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
-import java.awt.geom.Ellipse2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -17,7 +13,6 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.zip.CRC32;
@@ -45,16 +40,13 @@ import org.json.JSONObject;
  */
 public final class CertificateImage {
 
-    public static final int W = 1200;
-    public static final int H = 850;
+    /** Long and short side, in the shape of an A4 page. Certificates are drawn in landscape or in portrait. */
+    public static final int W = 1600;
+    public static final int H = 1132;
     /** Height of the security strip at the bottom that carries the hidden credential. */
     public static final int STRIP = 96;
 
     private static final byte[] MAGIC = "PPS1".getBytes(StandardCharsets.US_ASCII);
-    private static final Color NAVY = new Color(0x1b2a4a);
-    private static final Color GOLD = new Color(0xb08d3c);
-    private static final Color PAPER = new Color(0xfbf8f0);
-    private static final Color INK = new Color(0x22262e);
 
     private CertificateImage() {
     }
@@ -69,123 +61,7 @@ public final class CertificateImage {
 
     /** Draws the certificate for a signed credential (no hidden data yet). Same input, same pixels. */
     public static Rendered render(JSONObject vc) {
-        JSONObject s = vc.getJSONObject("credentialSubject");
-        String issuerDid = vc.optString("issuer");
-        BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = img.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
-
-        g.setColor(PAPER);
-        g.fillRect(0, 0, W, H);
-        // borders
-        g.setColor(NAVY);
-        g.setStroke(new BasicStroke(10));
-        g.drawRect(18, 18, W - 36, H - STRIP - 30);
-        g.setColor(GOLD);
-        g.setStroke(new BasicStroke(2));
-        g.drawRect(32, 32, W - 64, H - STRIP - 58);
-
-        Map<String, Rectangle> boxes = new LinkedHashMap<>();
-        String issuerName = issuerName(issuerDid);
-        String domain = issuerDid.startsWith("did:ppssi:") ? issuerDid.split(":")[2] : "";
-        String domainLabel = domain.isEmpty() ? "" : Character.toUpperCase(domain.charAt(0)) + domain.substring(1) + " domain  \u2022  ";
-        centered(g, issuerName.toUpperCase(), new Font(Font.SERIF, Font.BOLD, 34), NAVY, 100);
-        centered(g, domainLabel + issuerDid, new Font(Font.SANS_SERIF, Font.PLAIN, 16), GOLD, 130);
-        Font label = new Font(Font.SERIF, Font.PLAIN, 22);
-        Font value = new Font(Font.SERIF, Font.BOLD, 26);
-        String type = credentialType(vc);
-        if ("DegreeCredential".equals(type)) {
-            centered(g, "Degree Certificate", new Font(Font.SERIF, Font.BOLD | Font.ITALIC, 52), INK, 205);
-            centered(g, "This is to certify that", new Font(Font.SERIF, Font.PLAIN, 22), INK, 260);
-            boxes.put("name", centered(g, s.optString("name"), new Font(Font.SERIF, Font.BOLD, 44), NAVY, 320));
-            boxes.put("rollNumber", pair(g, "Roll number:", s.optString("rollNumber"), label, value, 375));
-            centered(g, "has been awarded the degree of", label, INK, 425);
-            boxes.put("degree", centered(g, s.optString("degree"), new Font(Font.SERIF, Font.BOLD, 36), NAVY, 478));
-            boxes.put("graduationYear", pair(g, "Year of graduation:", s.optString("graduationYear"), label, value, 530));
-        } else {
-            centered(g, CredentialCatalog.title(type), new Font(Font.SERIF, Font.BOLD | Font.ITALIC, 48), INK, 205);
-            centered(g, "This is to certify that", new Font(Font.SERIF, Font.PLAIN, 22), INK, 255);
-            boxes.put("name", centered(g, s.optString("name"), new Font(Font.SERIF, Font.BOLD, 42), NAVY, 312));
-            int y = 372;
-            for (String f : s.keySet().stream()
-                    .sorted(java.util.Comparator.comparingInt(k -> CredentialCatalog.order(type, k))).toList()) {
-                if (f.equals("name")) {
-                    continue;
-                }
-                boxes.put(f, pair(g, CredentialCatalog.label(f) + ":", s.optString(f), label, value, y));
-                y += s.length() > 5 ? 46 : 52;
-                if (y > 600) {
-                    break;
-                }
-            }
-        }
-
-        Font small = new Font(Font.SANS_SERIF, Font.PLAIN, 14);
-        g.setFont(small);
-        g.setColor(INK);
-        g.drawString("Credential ID: " + vc.optString("id"), 70, 630);
-        g.drawString("Issued: " + vc.optString("issuanceDate").replace('T', ' ').replaceAll("\\..*", "") + " UTC", 70, 652);
-        g.drawString("Valid until: " + vc.optString("expirationDate").substring(0, Math.min(10, vc.optString("expirationDate").length())), 70, 674);
-        g.drawString("Format: W3C Verifiable Credential  \u2022  Signature: DisIMS (pairing-based)", 70, 696);
-        g.setFont(new Font(Font.SANS_SERIF, Font.ITALIC, 13));
-        g.setColor(new Color(0x8a6d1f));
-        g.drawString("Research prototype (PPSSI-CDA demo). Not an official document.", 70, 724);
-
-        // seal
-        int cx = W - 190, cy = 655, r = 70;
-        g.setColor(new Color(0xc9a54a));
-        g.fill(new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r));
-        g.setColor(NAVY);
-        g.setStroke(new BasicStroke(3));
-        g.draw(new Ellipse2D.Double(cx - r + 8, cy - r + 8, 2 * r - 16, 2 * r - 16));
-        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 18));
-        FontMetrics fm = g.getFontMetrics();
-        g.drawString("PPSSI", cx - fm.stringWidth("PPSSI") / 2, cy - 4);
-        g.drawString("CDA", cx - fm.stringWidth("CDA") / 2, cy + 18);
-
-        // security strip (carries the hidden credential)
-        int y0 = H - STRIP;
-        g.setPaint(new GradientPaint(0, y0, new Color(0x1b2a4a), W, H, new Color(0x2f5d8a)));
-        g.fillRect(0, y0, W, STRIP);
-        g.setColor(new Color(255, 255, 255, 40));
-        for (int x = -STRIP; x < W; x += 14) {
-            g.drawLine(x, H, x + STRIP, y0);
-        }
-        g.setColor(Color.WHITE);
-        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 18));
-        g.drawString("SECURED BY PPSSI-CDA", 40, y0 + 42);
-        g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 14));
-        g.drawString("Digitally signed W3C Verifiable Credential  \u2022  tamper-evident", 40, y0 + 68);
-        g.dispose();
-        return new Rendered(img, boxes);
-    }
-
-    private static Rectangle centered(Graphics2D g, String text, Font f, Color c, int baseline) {
-        g.setFont(f);
-        g.setColor(c);
-        FontMetrics fm = g.getFontMetrics();
-        int w = fm.stringWidth(text);
-        int x = (W - w) / 2;
-        g.drawString(text, x, baseline);
-        return new Rectangle(x - 6, baseline - fm.getAscent() - 4, w + 12, fm.getAscent() + fm.getDescent() + 8);
-    }
-
-    private static Rectangle pair(Graphics2D g, String label, String value, Font lf, Font vf, int baseline) {
-        g.setFont(lf);
-        int lw = g.getFontMetrics().stringWidth(label + " ");
-        g.setFont(vf);
-        FontMetrics vm = g.getFontMetrics();
-        int vw = vm.stringWidth(value);
-        int x = (W - lw - vw) / 2;
-        g.setFont(lf);
-        g.setColor(INK);
-        g.drawString(label + " ", x, baseline);
-        g.setFont(vf);
-        g.setColor(NAVY);
-        g.drawString(value, x + lw, baseline);
-        return new Rectangle(x + lw - 6, baseline - vm.getAscent() - 4, vw + 12, vm.getAscent() + vm.getDescent() + 8);
+        return CertificateDesign.draw(vc);
     }
 
     /** Display names of organisations, registered when they create their DID (see {@link Portal}). */
@@ -202,16 +78,6 @@ public final class CertificateImage {
         return did.substring(did.lastIndexOf(':') + 1);
     }
 
-    private static String credentialType(JSONObject vc) {
-        org.json.JSONArray t = vc.optJSONArray("type");
-        for (int i = 0; t != null && i < t.length(); i++) {
-            if (!"VerifiableCredential".equals(t.optString(i))) {
-                return t.optString(i);
-            }
-        }
-        return "";
-    }
-
     // ------------------------------------------------------------------ hidden data
 
     /** Draws the certificate and hides the signed credential in its security strip. */
@@ -221,8 +87,14 @@ public final class CertificateImage {
         return r;
     }
 
-    private static int capacityBits() {
-        return W * STRIP * 3;
+    private static int capacityBits(BufferedImage img) {
+        return img.getWidth() * STRIP * 3;
+    }
+
+    /** True when the picture has the size of a certificate, in landscape or in portrait. */
+    public static boolean certificateSize(BufferedImage img) {
+        int w = img.getWidth(), h = img.getHeight();
+        return w == W && h == H || w == H && h == W;
     }
 
     static void embed(BufferedImage img, byte[] data) {
@@ -242,13 +114,14 @@ public final class CertificateImage {
         ByteBuffer bb = ByteBuffer.allocate(MAGIC.length + 8 + packed.length);
         bb.put(MAGIC).putInt(packed.length).putInt((int) crc.getValue()).put(packed);
         byte[] all = bb.array();
-        if (all.length * 8L > capacityBits()) {
+        if (all.length * 8L > capacityBits(img)) {
             throw new IllegalStateException("credential too large for the security strip");
         }
         int bit = 0;
         int total = all.length * 8;
-        for (int y = H - STRIP; y < H && bit < total; y++) {
-            for (int x = 0; x < W && bit < total; x++) {
+        int w = img.getWidth(), h = img.getHeight();
+        for (int y = h - STRIP; y < h && bit < total; y++) {
+            for (int x = 0; x < w && bit < total; x++) {
                 int rgb = img.getRGB(x, y);
                 for (int ch = 2; ch >= 0 && bit < total; ch--) { // R, G, B
                     int b = (all[bit >> 3] >> (7 - (bit & 7))) & 1;
@@ -263,7 +136,7 @@ public final class CertificateImage {
     /** The credential hidden in a picture, or null when there is none (or it was damaged). */
     public static String extract(BufferedImage img) {
         // [Algorithm P8.1] Certificate Image Check: read the hidden credential back from the security strip
-        if (img.getWidth() != W || img.getHeight() != H) {
+        if (!certificateSize(img)) {
             return null;
         }
         BitReader in = new BitReader(img);
@@ -276,7 +149,7 @@ public final class CertificateImage {
         ByteBuffer bb = ByteBuffer.wrap(head, MAGIC.length, 8);
         int len = bb.getInt();
         int crcWant = bb.getInt();
-        if (len <= 0 || (len + head.length) * 8L > capacityBits()) {
+        if (len <= 0 || (len + head.length) * 8L > capacityBits(img)) {
             return null;
         }
         byte[] packed = in.read(len);
@@ -307,10 +180,11 @@ public final class CertificateImage {
 
     private static final class BitReader {
         private final BufferedImage img;
-        private int x = 0, y = H - STRIP, ch = 2, rgb;
+        private int x = 0, y, ch = 2, rgb;
 
         BitReader(BufferedImage img) {
             this.img = img;
+            y = img.getHeight() - STRIP;
             rgb = img.getRGB(0, y);
         }
 
@@ -318,11 +192,11 @@ public final class CertificateImage {
             int b = (rgb >> (ch * 8)) & 1;
             if (--ch < 0) {
                 ch = 2;
-                if (++x == W) {
+                if (++x == img.getWidth()) {
                     x = 0;
                     y++;
                 }
-                if (y < H) {
+                if (y < img.getHeight()) {
                     rgb = img.getRGB(x, y);
                 }
             }
@@ -356,18 +230,19 @@ public final class CertificateImage {
         List<Change> out = new ArrayList<>();
         // [Technique] Tamper detection: the certificate is drawn again from the signed values
         // [Algorithm P8.2] Certificate Image Check: compare the upload with it pixel by pixel
-        if (upload.getWidth() != W || upload.getHeight() != H) {
-            out.add(new Change(new Rectangle(0, 0, W, H), List.of("picture size")));
+        BufferedImage exp = expected.image();
+        int w = exp.getWidth(), h = exp.getHeight();
+        if (upload.getWidth() != w || upload.getHeight() != h) {
+            out.add(new Change(new Rectangle(0, 0, upload.getWidth(), upload.getHeight()), List.of("picture size")));
             return out;
         }
-        BufferedImage exp = expected.image();
-        int cols = (W + CELL - 1) / CELL, rows = (H - STRIP + CELL - 1) / CELL;
+        int cols = (w + CELL - 1) / CELL, rows = (h - STRIP + CELL - 1) / CELL;
         boolean[][] hit = new boolean[rows][cols];
         for (int r = 0; r < rows; r++) {
             for (int c = 0; c < cols; c++) {
                 int n = 0;
-                for (int y = r * CELL; y < Math.min((r + 1) * CELL, H - STRIP); y++) {
-                    for (int x = c * CELL; x < Math.min((c + 1) * CELL, W); x++) {
+                for (int y = r * CELL; y < Math.min((r + 1) * CELL, h - STRIP); y++) {
+                    for (int x = c * CELL; x < Math.min((c + 1) * CELL, w); x++) {
                         if (differs(exp.getRGB(x, y), upload.getRGB(x, y))) {
                             n++;
                         }

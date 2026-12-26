@@ -18,7 +18,7 @@ public class CodeCatalogTest {
 
     @Test
     public void showsTheFilesOfTheRepositoryUnchanged() throws Exception {
-        assertEquals(41, CodeCatalog.all().size());
+        assertEquals(44, CodeCatalog.all().size());
         for (CodeCatalog.SourceFile f : CodeCatalog.all()) {
             String onDisk = Files.readString(Path.of(f.path())).replace("\r\n", "\n").replace("\t", "    ");
             assertEquals(f.path(), onDisk, f.text());
