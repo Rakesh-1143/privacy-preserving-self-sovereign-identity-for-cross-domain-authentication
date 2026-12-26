@@ -282,7 +282,7 @@ public final class CertificateImage {
                         (maxR - minR + 1) * CELL + 8);
                 List<String> fields = new ArrayList<>();
                 expected.boxes().forEach((name, b) -> {
-                    if (b.intersects(box)) {
+                    if (b.intersects(box) && changedPixels(exp, upload, b.intersection(box)) >= MIN_PIXELS) {
                         fields.add(name);
                     }
                 });
@@ -290,6 +290,17 @@ public final class CertificateImage {
             }
         }
         return out;
+    }
+
+    private static int changedPixels(BufferedImage a, BufferedImage b, Rectangle area) {
+        Rectangle r = area.intersection(new Rectangle(0, 0, a.getWidth(), a.getHeight()));
+        int n = 0;
+        for (int y = r.y; y < r.y + r.height; y++) {
+            for (int x = r.x; x < r.x + r.width; x++) {
+                n += differs(a.getRGB(x, y), b.getRGB(x, y)) ? 1 : 0;
+            }
+        }
+        return n;
     }
 
     private static boolean differs(int a, int b) {
