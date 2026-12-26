@@ -44,6 +44,7 @@ public class DIDResolver {
         if (!info.active()) {
             throw new IllegalStateException("Domain '" + domainId + "' is not admitted or is suspended in the TrustRegistry");
         }
+        // [Technique] Cross-domain resolution: a fake domain document is refused, only the admitted authority counts
         if (!info.authority().equalsIgnoreCase(r.controller())) {
             throw new IllegalStateException("Domain DID " + domainDid + " is not controlled by the registered domain authority");
         }

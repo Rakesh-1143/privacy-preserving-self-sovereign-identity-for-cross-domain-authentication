@@ -65,6 +65,30 @@
   </dependencies>
 
   <build>
+    <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
+      <!-- The source files are packed next to the classes compiled from them, so the "Source code"
+           page always shows exactly the code that is running (see webui.CodeCatalog). -->
+      <resource>
+        <directory>src/main/java</directory>
+        <targetPath>source/java</targetPath>
+        <includes>
+          <include>PPSSI/**/*.java</include>
+          <include>webui/*.java</include>
+          <include>DisIMS/*.java</include>
+          <include>DisIMS/Utility/DisIMSUtiltities.java</include>
+        </includes>
+      </resource>
+      <resource>
+        <directory>contracts/contracts</directory>
+        <targetPath>source/solidity</targetPath>
+        <includes>
+          <include>*.sol</include>
+        </includes>
+      </resource>
+    </resources>
     <pluginManagement><!-- lock down plugins versions to avoid using Maven defaults (may be moved to parent pom) -->
       <plugins>
         <!-- clean lifecycle, see

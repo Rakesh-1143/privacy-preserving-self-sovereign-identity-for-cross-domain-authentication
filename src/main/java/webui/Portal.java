@@ -255,6 +255,11 @@ public class Portal {
             throw new IllegalArgumentException("Choose a domain.");
         }
         String role = "verifier".equals(in.optString("role")) ? "verifier" : "issuer";
+        for (Org o : orgs.values()) {
+            if (o.domain.equals(domain) && o.role.equals(role) && o.name.equalsIgnoreCase(name)) {
+                throw new IllegalArgumentException(name + " is already registered in the " + domain + " domain.");
+            }
+        }
         String base = slug(name), id = base;
         for (int i = 2; orgs.containsKey(domain + ":" + id) || ledger.resolveDID(DID.entityDid(domain, id)) != null; i++) {
             id = base + "-" + i;
@@ -290,15 +295,31 @@ public class Portal {
             throw new IllegalArgumentException("Only issuing organisations apply for accreditation.");
         }
         String type = in.optString("type");
+        if (type.equals("all")) { // every type of the domain it is not accredited for and has not asked for yet
+            for (CredentialCatalog.Type t : CredentialCatalog.ofDomain(o.domain)) {
+                if (!ledger.isAccredited(o.did, t.id()) && !isPending(o, t.id())) {
+                    addApplication(o, t.id());
+                }
+            }
+            return state();
+        }
         CredentialCatalog.Type t = CredentialCatalog.get(type);
         if (t == null || !t.domain().equals(o.domain)) {
             throw new IllegalArgumentException("Choose a credential type of the " + o.domain + " domain.");
         }
-        for (Application a : applications) {
-            if (a.orgId.equals(o.id) && a.type.equals(type) && a.status.equals("pending")) {
-                throw new IllegalArgumentException("An application for " + t.title() + " is already waiting.");
-            }
+        if (isPending(o, type)) {
+            throw new IllegalArgumentException("An application for " + t.title() + " is already waiting.");
         }
+        addApplication(o, type);
+        return state();
+    }
+
+    private boolean isPending(Org o, String type) {
+        return applications.stream()
+                .anyMatch(a -> a.orgId.equals(o.id) && a.type.equals(type) && a.status.equals("pending"));
+    }
+
+    private void addApplication(Org o, String type) {
         Application a = new Application();
         a.id = seq++;
         a.orgId = o.id;
@@ -306,7 +327,6 @@ public class Portal {
         a.at = Instant.now();
         applications.add(a);
         cap(applications);
-        return state();
     }
 
     // ---------------------------------------------------------------- domain authorities
@@ -416,12 +436,10 @@ public class Portal {
         for (String f : t.fields()) {
             claims.put(f, text(c, f, CredentialCatalog.label(f)));
         }
-        if (claims.containsKey("graduationYear") && !claims.get("graduationYear").matches("(19|20)\\d\\d")) {
-            throw new IllegalArgumentException("Year of graduation should be a year like 2026.");
-        }
+        CredentialCatalog.validate(t, claims);
         Wallet w = wallet(r.walletId);
         long t0 = System.nanoTime();
-        String vc = o.issuer.issue(r.request, r.type, claims, LocalDate.now().plusYears(5)); // DisIMS Issue
+        String vc = o.issuer.issue(r.request, r.type, claims, LocalDate.now().plusYears(t.validYears())); // DisIMS Issue
         long issueNs = System.nanoTime() - t0;
         t0 = System.nanoTime();
         String credId = w.holder.receive(vc); // DisIMS UserVerify in the wallet
@@ -609,7 +627,8 @@ public class Portal {
         }
         JSONArray checks = new JSONArray();
         for (VerificationResult.Step s : res.steps()) {
-            checks.put(new JSONObject().put("name", s.name()).put("ok", s.ok()).put("detail", s.detail()));
+            checks.put(new JSONObject().put("name", s.name()).put("ok", s.ok()).put("detail", s.detail())
+                    .put("line", s.line()));
         }
         JSONObject disclosed = new JSONObject();
         res.disclosed().forEach(disclosed::put);
@@ -672,6 +691,7 @@ public class Portal {
             Wallet w = wallet(ic.walletId);
             CredentialCatalog.Type t = CredentialCatalog.get(ic.type);
             JSONObject req = v.verifier.createRequest(ic.type, t.fields().toArray(new String[0]));
+            // [Algorithm P8.3] Certificate Image Check: the wallet proves ownership, then P6 checks everything
             inner = verifyAndExplain(v, w.holder.present(req, ic.id));
             for (int i = 0; i < inner.getJSONArray("checks").length(); i++) {
                 checks.put(inner.getJSONArray("checks").get(i));
@@ -690,6 +710,7 @@ public class Portal {
         } else {
             headline = inner.getString("headline");
             reason = inner.getString("reason");
+            // [Algorithm P8.4] Certificate Image Check: VALID only when the picture and all 7 checks pass
             accepted = inner.getBoolean("accepted");
         }
         java.awt.image.BufferedImage marked = diffs.isEmpty() ? img : CertificateImage.markChanges(img, diffs);
@@ -723,8 +744,13 @@ public class Portal {
         JSONArray types = new JSONArray();
         for (CredentialCatalog.Type t : CredentialCatalog.all()) {
             JSONArray f = new JSONArray();
-            t.fields().forEach(x -> f.put(new JSONObject().put("id", x).put("label", CredentialCatalog.label(x))));
-            types.put(new JSONObject().put("id", t.id()).put("domain", t.domain()).put("title", t.title()).put("fields", f));
+            t.fields().forEach(x -> {
+                CredentialCatalog.Field d = CredentialCatalog.field(x);
+                f.put(new JSONObject().put("id", x).put("label", d.label()).put("kind", d.kind()).put("example", d.example())
+                        .put("options", new JSONArray(d.options())));
+            });
+            types.put(new JSONObject().put("id", t.id()).put("domain", t.domain()).put("title", t.title())
+                    .put("validYears", t.validYears()).put("fields", f));
         }
         s.put("types", types);
         JSONArray os = new JSONArray();

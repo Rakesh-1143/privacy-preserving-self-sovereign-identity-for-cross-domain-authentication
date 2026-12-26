@@ -38,6 +38,12 @@ public class StepResult {
         return this;
     }
 
+    /** A verifier check, with the line of Verifier.java that decided it. */
+    public StepResult check(String name, boolean ok, String detail, int line) {
+        checks.put(new JSONObject().put("name", name).put("ok", ok).put("detail", detail).put("line", line));
+        return this;
+    }
+
     /** One timed operation, e.g. "DisIMS Check" took 12.3 ms. */
     public StepResult time(String what, long nanos) {
         timings.put(new JSONObject().put("what", what).put("ms", Math.round(nanos / 1e5) / 10.0));

@@ -7,7 +7,7 @@ organisation in one domain (for example a university) be verified and trusted by
 another domain (for example a bank), while the user still reveals only what is needed.
 
 The original DisIMS code is kept as it was (package `DisIMS`, `Fabric-Java`, `DisIMS.sol`); every
-change to it is an additive overload, so its own demo and experiments behave exactly as before.
+change to it is an additive overload or a comment, so its own demo and experiments behave exactly as before.
 The proposed work lives in the new package `src/main/java/PPSSI` and the new `contracts/` folder.
 
 ## How the proposed system maps to the code
@@ -147,19 +147,39 @@ answer comes only from its 7 checks on the signatures and on what is written in 
 
 | Page | Who uses it | What they do | Code |
 |---|---|---|---|
-| 1. Overview | | the problem, the proposed system and the six features | |
-| 2. Workflow | | the 7 phases on one diagram of the roles and the 3 smart contracts; DisIMS vs PPSSI-CDA table | `design.js` |
-| 3. Algorithms | | the 8 base-paper algorithms (D1-D8) and the 8 PPSSI-CDA algorithms (P1-P8); **Run all 8** runs D1-D8 live on the original DisIMS classes | `BaseAlgorithms` |
+| 1. Overview | | the problem, the proposed system and the six features; each feature opens the code that does it | |
+| 2. Workflow | | the 7 phases on one diagram of the roles and the 3 smart contracts, **Show the code** for each phase; DisIMS vs PPSSI-CDA table | `design.js` |
+| 3. Algorithms | | the 8 base-paper algorithms (D1-D8) and the 8 PPSSI-CDA algorithms (P1-P8); under each one its real code, with every step linked to its line; **Run all 8** runs D1-D8 live on the original DisIMS classes | `BaseAlgorithms` |
 | 4. Consortium | consortium admin | admits new domains (education, healthcare, finance, government are admitted at start), suspends a domain, sees all organisations; **Load sample network** registers 4 issuers and 2 verifiers through the same actions | `Portal.admitDomain` |
 | 5. Domain authority | one authority per domain | approves or rejects accreditation applications, withdraws accreditation, chooses which credential types of other domains it accepts | `Portal.decide`, `Portal.setTrust` |
 | 6. Organisation | college, hospital, government office, bank... | registers (new DID + key Z), applies for accreditation, fills in and signs holders' requests, revokes | `Portal.registerOrg`, `Portal.issue` |
 | 7. Holder wallet | a person | requests credentials (fresh key + Schnorr proof), keeps them, downloads the certificate picture, reports a lost one, answers a verifier's request and chooses what to share | `Holder`, `Portal.respond` |
 | 8. Verifier | any organisation of any domain | asks for a credential type and only the details it needs (fresh nonce); sees the verdict and every check; checks an uploaded certificate picture | `Verifier.verify`, `Portal.photo` |
 | 9. Attack tests | | the automated test suite (privacy, replay, altered degree, unaccredited issuer, revocation) and a forgery tool that edits a certificate picture and sends it to a verifier | `PPSSIScenario` |
-| 10. Blockchain | | every smart-contract transaction the portals made: contract, function, sender, arguments, result | `LoggingLedger` |
+| 10. Blockchain | | every smart-contract transaction the portals made: contract, function, sender, the line of code that sent it, arguments, result | `LoggingLedger` |
+| 11. Source code | | all the code of the project: files, search, and an index of every technology, technique and algorithm | `CodeCatalog`, `code.js` |
 
-Credential types (`CredentialCatalog.java`): Degree Certificate (education), Medical Fitness
-Certificate (healthcare), Bank Account Certificate (finance), Citizen Identity Certificate (government).
+Credential types (`CredentialCatalog.java`), 19 in all. The value of every field is checked before signing
+(for example, a CGPA above 10 or a date in the future is refused):
+
+| Domain | Certificates |
+|---|---|
+| Education | Degree Certificate, Provisional Certificate, Consolidated Marks Memo, Bonafide Certificate, Study and Conduct Certificate, Transfer Certificate |
+| Healthcare | Medical Fitness Certificate, Vaccination Certificate, Blood Group Certificate, Disability Certificate, Discharge Certificate |
+| Finance | Bank Account Certificate, Account Balance Certificate, Loan Closure (No Dues) Certificate, Interest Certificate |
+| Government | Citizen Identity Certificate, Income Certificate, Residence Certificate, Birth Certificate |
+
+#### Showing the code inside the interface
+
+- **View code** (top right, pages 1 to 10) opens a panel with the methods behind each button of that page, in the
+  order they run. When a button is pressed, the panel moves to its code and shows the time taken and the
+  transactions written, each linked to the line that sent it.
+- **Verifier checks:** each of the 7 checks links to the line of `Verifier.java` that decided it. The line number is
+  recorded while the check runs, so it is always the line that really ran.
+- **Highlighted comments:** the important lines are marked in the code itself, in three colours on the site:
+  `// [Technology] ...` (teal), `// [Technique] ...` (amber) and `// [Algorithm P6.4] ...` (violet, algorithm P6 step 4).
+- The code shown is packed from `src/main/java` and `contracts/contracts` when the project is compiled, so it is the same
+  code that is running. It is read-only. API: `GET /api/code`.
 
 Possible verdicts, all derived from the registries and signatures: **VALID**, **UNKNOWN ISSUER**,
 **ISSUER NOT ACCREDITED**, **DOMAIN NOT TRUSTED**, **WRONG CERTIFICATE**, **MISSING DETAILS**,
@@ -170,7 +190,7 @@ Solidity contracts (use the Hardhat option above for real transactions); data is
 restart; one server hosts all the portals (in real use each party runs its own); the wallet answers a
 request on the same site instead of scanning a QR code on a phone.
 
-Screenshots are in `docs/screenshots/`.
+Screenshots are in `docs/screenshots/` (the code view is in `docs/screenshots/code/`).
 
 #### How the certificate photo check works
 
@@ -187,7 +207,7 @@ bottom (compressed, with a CRC). When a picture is uploaded, the bank:
    Any name, roll number, degree or year painted over in an image editor gives **TAMPERED**, and the changed
    area is boxed in red with the field's name.
 
-Page 6 has a "make a forged copy" tool that paints a new value over one field of the picture, like editing it
+Page 9 has a forgery tool that paints a new value over one field of the picture, like editing it
 in Paint, so the TAMPERED case can be shown without another program. Limit: the check works on the PNG
 file as issued (or edited); a camera photo of a printed certificate loses the hidden data and is reported as FAKE.
 
@@ -205,10 +225,10 @@ API: `POST /api/try/issue`, `/api/try/verify`, `/api/try/photo` (`{"image":"data
 
 ## Test results (this build)
 
-- Java: 34 tests pass (`mvn test`), including `PortalTest`, which runs the portals end to end
-  (registration, rejected accreditation, four credential types, trust rules, revocation by issuer
-  and holder, picture check): 4 check the original DisIMS algorithms and the new context
-  binding, 20 cover the cross-domain features and attacks, 4 run the 12 scenario steps, the server and
+- Java: 42 tests pass (`mvn test`), including `PortalTest`, which runs the portals end to end
+  (registration, rejected accreditation, all 19 credential types, wrong values refused, trust rules, revocation by issuer
+  and holder, picture check), and `CodeCatalogTest`, which checks the code shown on the site: 4 check the original DisIMS algorithms and the new context
+  binding, 20 cover the cross-domain features and attacks, 5 run the 12 scenario steps, the server and
   the issue / verify / tamper / fake-issuer cases, 3 cover the certificate photo check (genuine, edited,
   unsigned, JPEG copy, fake university, issuer revocation, holder "lost" report), plus the original
   placeholder test.
@@ -228,12 +248,12 @@ src/main/java/PPSSI/
   ledger/   Ledger interface, InMemoryLedger (simulation), EthereumLedger (web3j)
   roles/    Consortium, DomainAuthority, Issuer, Holder (wallet), Verifier, VerificationResult
   demo/     PPSSIDemo
-src/main/java/webui/             DemoServer (JDK HTTP server), PPSSIScenario, TryItLab, CertificateImage,
+src/main/java/webui/             DemoServer (JDK HTTP server), Portal, CredentialCatalog, CodeCatalog, PPSSIScenario, TryItLab, CertificateImage,
                                  DisIMSScenario (used by compare.html)
-src/main/resources/webui/        index.html, wizard.js, wizard.css (dashboard), style.css,
+src/main/resources/webui/        index.html, wizard.js, design.js, portal.js, code.js, wizard.css, style.css,
                                  compare.html + app.js (earlier side-by-side page)
 src/test/java/PPSSI/             DisIMSCompatibilityTest, CrossDomainTest
-src/test/java/webui/             WebDemoTest, CertificatePhotoTest
+src/test/java/webui/             PortalTest, CodeCatalogTest, WebDemoTest, CertificatePhotoTest
 contracts/contracts/             DIDRegistry.sol, TrustRegistry.sol, RevocationRegistry.sol
 contracts/test/                  Hardhat tests
 contracts/scripts/deploy.js      deploys the registries, writes ppssi-eth.properties

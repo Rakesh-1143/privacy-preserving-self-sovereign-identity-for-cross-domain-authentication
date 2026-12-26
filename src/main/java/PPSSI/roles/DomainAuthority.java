@@ -29,10 +29,12 @@ public class DomainAuthority {
     /** Publish the domain DID document (with the DisIMS public parameters) on the ledger. */
     public void publish() {
         String did = DID.domainDid(domainId);
+        // [Algorithm P1.5] Domain Setup: publish the domain DID on the DIDRegistry
         ledger.registerDID(account, did, DIDDocuments.domainDocument(did, params).toString());
     }
 
     public void accredit(String issuerDid, String credentialType) {
+        // [Algorithm P2.4] Issuer Registration: the authority accredits the issuer for one credential type
         ledger.accreditIssuer(account, domainId, issuerDid, credentialType, true);
     }
 
@@ -42,6 +44,7 @@ public class DomainAuthority {
 
     /** Members of this domain will accept credentialType issued by accredited issuers of issuerDomain. */
     public void trust(String issuerDomain, String credentialType) {
+        // [Algorithm P3.1] Cross-Domain Trust Rule: this domain accepts a credential type of another domain
         ledger.setCrossDomainTrust(account, domainId, issuerDomain, credentialType, true);
     }
 

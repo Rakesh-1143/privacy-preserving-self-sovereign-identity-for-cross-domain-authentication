@@ -160,6 +160,7 @@ public class CredentialPI {
         int noOfAttributes = attributes.length;
         int noOfAttributesVer = attributesVer.length;
 
+        // [Algorithm D6.1 P5.2] Show: randomise the credential with t and r_prime, so two shows never look alike
         Element t = pairing.getZr().newRandomElement().getImmutable();
         Element r_prime = pairing.getZr().newRandomElement().getImmutable();
         S = mpk_CA.powZn(t);
@@ -178,6 +179,8 @@ public class CredentialPI {
             }
         }
 
+        // [Technique] Selective disclosure: only the attributes the holder chose are copied into the proof
+        // [Algorithm D6.2] Show: keep c2 and c3 of the revealed attributes only
         c2_prime = new Element[noOfAttributesVer];
         c3_prime = new Element[noOfAttributesVer];
         int attributeIndiceCounter = 0;
@@ -189,21 +192,28 @@ public class CredentialPI {
             }
         }
         Element beta = betaU;
+        // [Technique] Unlinkability: a new pseudonym for every presentation, so visits cannot be connected
+        // [Algorithm D6.3 P5.3] Show: one-time pseudonym pk_UA = g^(beta * t)
         Element sk_U_A = beta.mul(t);
         Element pk_U_A = g.powZn(sk_U_A);
 
         Element x = pairing.getZr().newRandomElement().getImmutable();
         Element d = pairing.getZr().newRandomElement().getImmutable();
+        // [Algorithm D6.4 P5.4] Show: commitments X, Y, D and E
         X = W.powZn(x);
         Y = S.powZn(x);
         D = g.powZn(d);
         E = mpk_CA.powZn(d);
 
+        // [Technique] Fiat-Shamir transform: the challenge is a hash, so the proof needs no conversation
+        // [Algorithm D6.5 P5.5] Show: challenge f, also bound to the verifier DID and nonce in PPSSI-CDA
         // Create the hash f
         Element f = DisIMSUtiltities.bindContext(pairing,
                 DisIMSUtiltities.generateZrFromShowAttributes(pairing, c0_prime, c1_prime, c2_prime, c3_prime, S, W,
                         X, Y, D, E, pk_U_A),
                 context);
+        // [Technique] Zero-knowledge proof: s and o prove knowledge of beta without showing beta
+        // [Algorithm P5.6] Show: responses s = x - f * beta and o = d - f * sk_UA
         s = x.add(f.negate().mulZn(beta));
         o = d.add(f.negate().mulZn(sk_U_A));
 
@@ -235,6 +245,7 @@ public class CredentialPI {
                         X, Y, D, E, pk_U_A),
                 context);
 
+        // [Algorithm D7.1] Check: issuer signature, S^s * (e(c0, g) / e(w, c1))^f = Y
         // Check Y
         Element LHS3 = S.powZn(s)
                 .mul((pairing.pairing(c0_prime, g).mul(pairing.pairing(w, c1_prime).invert())).powZn(f));
@@ -244,6 +255,7 @@ public class CredentialPI {
         if (!LHS3.equals(RHS3))
             return false;
 
+        // [Algorithm D7.2] Check: the same with the issuer key, Z^o * (e(c0, g) / e(w, c1))^f = E
         // Check E
         Element LHS3_5 = mpk_CA.powZn(o)
                 .mul((pairing.pairing(c0_prime, g).mul(pairing.pairing(w, c1_prime).invert())).powZn(f));
@@ -253,6 +265,7 @@ public class CredentialPI {
         if (!LHS3_5.equals(RHS3_5))
             return false;
 
+        // [Algorithm D7.3] Check: ownership of the pseudonym, W^s * pk_UA^f = X and g^o * pk_UA^f = D
         // Check W
         Element LHS4 = W.powZn(s).mul((pk_U_A).powZn(f));
         // System.out.println("LHS4 = " + LHS4);
@@ -269,6 +282,7 @@ public class CredentialPI {
         if (!LHS5.equals(RHS5))
             return false;
 
+        // [Algorithm D7.4] Check: revealed attributes, any edited value breaks this pairing equation
         // check c2_prime(s) and c3_prime(s)
         Element c3_prime_prod = c3_prime[0];
         for (int i = 1; i < c3_prime.length; i++) {
@@ -304,6 +318,8 @@ public class CredentialPI {
 
         int noOfCP = cp.length;
 
+        // [Technique] Batch verification: k credentials are checked with one set of pairings
+        // [Algorithm D8.1] MintVerify: recompute the challenge f_j of every credential
         // Regenerate the f(s) from c'(s)
         Element f[] = new Element[noOfCP];
         for (int i = 0; i < noOfCP; i++) {
@@ -312,6 +328,7 @@ public class CredentialPI {
                     cp[i].getD(), cp[i].getE(), pk_U_A[i]);
         }
 
+        // [Algorithm D8.2] MintVerify: all k signature equations multiplied into one
         // Check S and Y
         Element SpowS = cp[0].getS().powZn(cp[0].gets());
         for (int i = 1; i < noOfCP; i++) {
@@ -339,6 +356,7 @@ public class CredentialPI {
         if (!LHS11.equals(RHS11))
             return false;
 
+        // [Algorithm D8.3] MintVerify: the same for E, X and the attribute equation
         // Check mpkCA and E
         // mpkCA
         Element mpkCApowo = mpk_CA.powZn(cp[0].getO());

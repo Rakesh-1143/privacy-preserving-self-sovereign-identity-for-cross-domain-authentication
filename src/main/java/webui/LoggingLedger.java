@@ -18,7 +18,7 @@ import PPSSI.ledger.Ledger;
 public class LoggingLedger implements Ledger {
 
     public record Tx(int n, Instant at, String contract, String function, String from, String args, boolean ok,
-            String error, double ms) {
+            String error, double ms, String caller, int callerLine) {
     }
 
     private final Ledger inner;
@@ -29,10 +29,18 @@ public class LoggingLedger implements Ledger {
         this.inner = inner;
     }
 
+    /** The protocol method that sent the transaction, for example DomainAuthority.accredit. */
+    private static StackWalker.StackFrame caller() {
+        return StackWalker.getInstance().walk(s -> s.filter(f -> f.getClassName().startsWith("PPSSI.roles.")
+                || f.getClassName().equals(Portal.class.getName())).findFirst().orElse(null));
+    }
+
     private synchronized void record(String contract, String function, Account from, String args, boolean ok,
             String error, long ns) {
+        StackWalker.StackFrame c = caller();
         log.add(new Tx(log.isEmpty() ? 1 : log.get(log.size() - 1).n() + 1, Instant.now(), contract, function,
-                from.name(), args, ok, error, Math.round(ns / 1e4) / 100.0));
+                from.name(), args, ok, error, Math.round(ns / 1e4) / 100.0,
+                c == null ? "" : c.getClassName() + "." + c.getMethodName(), c == null ? 0 : c.getLineNumber()));
         if (log.size() > MAX) {
             log.remove(0);
         }
@@ -55,7 +63,8 @@ public class LoggingLedger implements Ledger {
             Tx x = log.get(i);
             a.put(new JSONObject().put("n", x.n()).put("at", x.at().toString()).put("contract", x.contract())
                     .put("function", x.function()).put("from", x.from()).put("args", x.args()).put("ok", x.ok())
-                    .put("error", x.error() == null ? "" : x.error()).put("ms", x.ms()));
+                    .put("error", x.error() == null ? "" : x.error()).put("ms", x.ms())
+                    .put("caller", x.caller()).put("callerLine", x.callerLine()));
         }
         return a;
     }

@@ -19,6 +19,17 @@
   // ---------------------------------------------------------------- server
 
   async function api(action, body) {
+    const started = performance.now();
+    const before = S ? S.txCount : 0;
+    const r = await send(action, body);
+    if (action !== "state") {
+      document.dispatchEvent(new CustomEvent("ppssi:action", { detail: { action, body: body || {}, ok: r.ok, error: r.error,
+        ms: Math.round(performance.now() - started), transactions: (r.transactions || []).filter((t) => t.n > before) } }));
+    }
+    return r;
+  }
+
+  async function send(action, body) {
     try {
       const res = await fetch(`/api/portal/${action}`, { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body || {}) });
@@ -35,7 +46,7 @@
       return r;
     }
     if (r.domains) {
-      S = r;
+      window.ppssiState = S = r;
       render();
     }
     if (okText) toast(okText);
@@ -63,6 +74,25 @@
   const label = (f) => S.types.flatMap((t) => t.fields).find((x) => x.id === f)?.label || f;
   const issuers = () => S.orgs.filter((o) => o.role === "issuer");
   const verifiers = () => S.orgs.filter((o) => o.role === "verifier");
+
+  /** Credential types grouped by domain, for a select. */
+  const typeOptions = (types) => [...new Set(types.map((t) => t.domain))].map((d) => `<optgroup label="${esc(cap(d))}">
+    ${types.filter((t) => t.domain === d).map((t) => `<option value="${esc(t.id)}">${esc(t.title)}</option>`).join("")}</optgroup>`).join("");
+
+  /** The right kind of input for a field, so a wrong value is hard to type. The server checks it again. */
+  function fieldInput(f, value) {
+    const at = `name="${esc(f.id)}" required`;
+    if (f.kind === "choice") {
+      return `<select ${at}><option value="">Choose</option>${f.options.map((o) => `<option ${o === value ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+    }
+    if (f.kind === "pastDate") {
+      const now = new Date();
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      return `<input ${at} type="date" min="1900-01-01" max="${today}" value="${esc(value)}">`;
+    }
+    const mode = { year: "numeric", amount: "decimal", percent: "decimal", cgpa: "decimal" }[f.kind];
+    return `<input ${at} ${mode ? `inputmode="${mode}"` : ""} placeholder="${esc(f.example)}" value="${esc(value)}" maxlength="60">`;
+  }
 
   function fillSelect(el, items, key, empty) {
     const keep = sel[key] || el.value;
@@ -112,8 +142,8 @@
       ["Revoked", S.issued.filter((c) => c.status !== "active").length, ""],
       ["Ledger transactions", S.txCount, ""],
     ].map(([k, v, c]) => `<div class="kpi ${v ? c : ""}"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
-    $("#kpis").innerHTML = html;
     $("#kpis2").innerHTML = html;
+    $("#typeCount").textContent = S.types.length;
   }
 
   // ---- consortium
@@ -139,11 +169,12 @@
     const d = S.domains.find((x) => x.id === sel.da);
     if (!d) return;
     const apps = S.applications.filter((a) => a.domain === d.id).sort((a, b) => (a.status === "pending" ? -1 : 0) - (b.status === "pending" ? -1 : 0));
-    $("#daApps").innerHTML = apps.length ? `<table class="tbl">${apps.map((a) => `<tr><td><b>${esc(a.orgName)}</b><div class="sub">${esc(type(a.type).title)} · ${time(a.at)}</div></td>
+    const waiting = apps.filter((a) => a.status === "pending").length;
+    $("#daApps").innerHTML = (waiting > 1 ? `<div class="all-row"><span class="sub">${waiting} waiting</span><button class="primary small" data-approve-all="${esc(d.id)}">Approve all</button></div>` : "") + (apps.length ? `<table class="tbl">${apps.map((a) => `<tr><td><b>${esc(a.orgName)}</b><div class="sub">${esc(type(a.type).title)} · ${time(a.at)}</div></td>
         <td class="right">${a.status === "pending"
           ? `<button class="primary small" data-decide="${a.id}" data-approve="1">Approve</button> <button class="ghost small" data-decide="${a.id}">Reject</button>`
           : statusBadge(a.status)}</td></tr>`).join("")}</table>`
-      : empty(`No applications yet. Organisations of the ${d.id} domain apply from the Organisation page.`);
+      : empty(`No applications yet. Organisations of the ${d.id} domain apply from the Organisation page.`));
     const iss = S.orgs.filter((o) => o.domain === d.id && o.role === "issuer");
     $("#daIssuers").innerHTML = iss.length ? `<table class="tbl">${iss.map((o) => `<tr><td><b>${esc(o.name)}</b><div class="mono sub">${esc(o.did)}</div></td>
         <td class="right">${o.accredited.length ? o.accredited.map((t) => `<span class="chip seen">${esc(type(t).title)}</span>
@@ -180,12 +211,14 @@
     }
     const domTypes = S.types.filter((t) => t.domain === o.domain);
     const apps = S.applications.filter((a) => a.org === o.id);
-    html += `<div class="two even mt"><div class="panel"><h3>Accreditation from the ${esc(o.domain)} authority</h3>
+    const canApply = domTypes.filter((t) => !o.accredited.includes(t.id) && !apps.some((a) => a.type === t.id && a.status === "pending"));
+    html += `<div class="two even mt"><div class="panel"><div class="panel-head"><h3>Accreditation from the ${esc(o.domain)} authority</h3>
+      ${canApply.length > 1 ? `<button class="primary small" data-apply="all">Apply for all ${canApply.length}</button>` : ""}</div>
       ${domTypes.length ? `<table class="tbl">${domTypes.map((t) => {
         const last = apps.filter((a) => a.type === t.id).pop();
         const accredited = o.accredited.includes(t.id);
         const st = accredited ? statusBadge("approved") : last && last.status === "pending" ? statusBadge("pending") : last ? statusBadge(last.status) : '<span class="badge wait">NOT ACCREDITED</span>';
-        const btn = !accredited && !(last && last.status === "pending") ? `<button class="primary small" data-apply="${esc(t.id)}">Apply</button>` : "";
+        const btn = !accredited && !(last && last.status === "pending") ? `<button class="ghost small" data-apply="${esc(t.id)}">Apply</button>` : "";
         return `<tr><td><b>${esc(t.title)}</b></td><td>${st}</td><td class="right">${btn}</td></tr>`;
       }).join("")}</table>` : empty("This domain has no credential types.")}
       <div class="hint">Only the domain authority can write accreditation to the TrustRegistry.</div></div>`;
@@ -195,7 +228,7 @@
       const d = drafts[r.id] || (drafts[r.id] = { name: r.walletName });
       const warn = o.accredited.includes(r.type) ? "" : `<div class="msg bad">You are not accredited for ${esc(t.title)}. You can still sign it, but verifiers check the TrustRegistry and will reject it.</div>`;
       return `<form class="issue-form" data-issue="${r.id}"><div class="if-head"><b>${esc(r.walletName)}</b> asks for a <b>${esc(t.title)}</b><span class="sub"> · ${time(r.at)}</span></div>
-        <div class="if-grid">${t.fields.map((f) => `<label class="fld">${esc(f.label)}<input name="${esc(f.id)}" value="${esc(d[f.id] || "")}" maxlength="60"></label>`).join("")}</div>
+        <div class="if-grid">${t.fields.map((f) => `<label class="fld">${esc(f.label)}${fieldInput(f, d[f.id] || "")}</label>`).join("")}</div>
         ${warn}<div class="row-buttons"><button class="primary small">Sign and issue</button> <button type="button" class="ghost small" data-reject-req="${r.id}">Reject</button></div></form>`;
     }).join("") : empty("No pending requests. Holders send requests from their wallet.")}</div></div>`;
     const done = S.issued.filter((c) => c.org === o.id);
@@ -288,7 +321,7 @@
     }
     const keepType = $("#vrType")?.value;
     let html = `<div class="two even"><div class="panel"><h3>Ask a holder for proof</h3><form id="vrForm">
-      <label class="fld">Credential needed<select id="vrType">${S.types.map((t) => `<option value="${esc(t.id)}">${esc(t.title)} (${esc(t.domain)})</option>`).join("")}</select></label>
+      <label class="fld">Credential needed<select id="vrType">${typeOptions(S.types)}</select></label>
       <div class="sec-title">Details you need</div><div id="vrFields" class="field-checks"></div>
       <button class="primary">Create request</button>
       <div class="hint">The request carries ${esc(v.name)}'s DID and a fresh single-use nonce that expires in 5 minutes. The holder answers from their wallet.</div></form></div>
@@ -310,7 +343,7 @@
 
   function syncVrFields() {
     const t = type($("#vrType").value);
-    $("#vrFields").innerHTML = t.fields.map((f, i) => `<label><input type="checkbox" value="${esc(f.id)}" ${i === 2 ? "checked" : ""}> ${esc(f.label)}</label>`).join("");
+    $("#vrFields").innerHTML = t.fields.map((f, i) => `<label><input type="checkbox" value="${esc(f.id)}" ${i === Math.min(2, t.fields.length - 1) ? "checked" : ""}> ${esc(f.label)}</label>`).join("");
   }
 
   function photoResult(r, target) {
@@ -379,11 +412,12 @@
   // ---- blockchain
 
   function renderTx() {
-    $("#txTable").innerHTML = `<tr><th>#</th><th>Time</th><th>Contract</th><th>Function</th><th>Sent by</th><th>Arguments</th><th>Result</th><th>ms</th></tr>` +
+    $("#txTable").innerHTML = `<tr><th>#</th><th>Time</th><th>Contract</th><th>Function</th><th>Sent by</th><th>Called from</th><th>Arguments</th><th>Result</th><th>ms</th></tr>` +
       (S.transactions.length ? S.transactions.map((x) => `<tr class="${x.ok ? "" : "fail"}"><td>${x.n}</td><td>${time(x.at)}</td><td><b>${esc(x.contract)}</b></td>
-        <td class="mono">${esc(x.function)}</td><td>${esc(x.from)}</td><td class="mono args">${esc(x.args)}</td>
+        <td class="mono">${esc(x.function)}</td><td>${esc(x.from)}</td>
+        <td>${x.caller ? `<button class="src" data-src="${esc(x.caller.split(".").at(-2))}.java:${x.callerLine}" title="Show the line that sent it">${esc(x.caller.split(".").slice(-2).join("."))}:${x.callerLine}</button>` : ""}</td><td class="mono args">${esc(x.args)}</td>
         <td>${x.ok ? '<span class="badge ok">OK</span>' : `<span class="badge bad" title="${esc(x.error)}">REVERTED</span><div class="sub">${esc(x.error)}</div>`}</td><td>${x.ms}</td></tr>`).join("")
-        : `<tr><td colspan="8">${empty("No transactions yet.")}</td></tr>`);
+        : `<tr><td colspan="9">${empty("No transactions yet.")}</td></tr>`);
   }
 
   // ---------------------------------------------------------------- sample network
@@ -398,17 +432,31 @@
     ];
     const ids = {};
     for (const [name, domain, role] of plan) {
+      const known = S.orgs.find((o) => o.name === name && o.domain === domain && o.role === role);
+      if (known) {
+        ids[name] = known.id;
+        continue;
+      }
       const r = await act("register", { name, domain, role });
       if (!r.ok) return (b.disabled = false);
       ids[name] = r.created;
     }
-    for (const o of issuers()) for (const t of S.types.filter((t) => t.domain === o.domain)) await act("apply", { org: o.id, type: t.id });
-    for (const a of S.applications.filter((a) => a.status === "pending")) await act("decide", { application: a.id, approve: true });
-    await act("trust", { domain: "finance", issuerDomain: "education", type: "DegreeCredential", trusted: true });
-    await act("trust", { domain: "finance", issuerDomain: "government", type: "CitizenIdCredential", trusted: true });
-    await act("trust", { domain: "government", issuerDomain: "education", type: "DegreeCredential", trusted: true });
-    await act("trust", { domain: "government", issuerDomain: "healthcare", type: "MedicalFitnessCredential", trusted: true });
-    await act("wallet", { name: "Ravi Kumar" });
+    const mine = Object.values(ids);
+    for (const o of issuers().filter((o) => mine.includes(o.id))) await act("apply", { org: o.id, type: "all" });
+    for (const a of S.applications.filter((a) => a.status === "pending" && mine.includes(a.org))) await act("decide", { application: a.id, approve: true });
+    // what a bank and a recruitment board would really ask for from the other domains
+    const accepts = {
+      finance: ["DegreeCredential", "MarksMemoCredential", "BonafideCredential", "CitizenIdCredential", "IncomeCredential", "ResidenceCredential"],
+      government: ["DegreeCredential", "ProvisionalCredential", "MarksMemoCredential", "StudyConductCredential", "MedicalFitnessCredential",
+        "DisabilityCredential", "BankAccountCredential"],
+    };
+    for (const [domain, types] of Object.entries(accepts)) {
+      for (const t of types) {
+        const rule = S.domains.find((d) => d.id === domain).trust.find((x) => x.type === t);
+        if (rule && !rule.trusted) await act("trust", { domain, issuerDomain: rule.issuerDomain, type: t, trusted: true });
+      }
+    }
+    if (!S.wallets.some((w) => w.name === "Ravi Kumar")) await act("wallet", { name: "Ravi Kumar" });
     b.disabled = false;
     toast(`Sample network ready: ${S.txCount} transactions on the ledger`);
   }
@@ -458,8 +506,12 @@
       const d = t.dataset;
       if (d.dom) act("domain-active", { domain: d.dom, active: !!d.active });
       else if (d.decide) act("decide", { application: +d.decide, approve: !!d.approve }, d.approve ? "Accreditation written to the TrustRegistry" : "Application rejected");
-      else if (d.withdraw) act("withdraw", { org: d.withdraw, type: d.type }, "Accreditation withdrawn");
-      else if (d.apply) act("apply", { org: sel.org, type: d.apply }, "Application sent to the domain authority");
+      else if (d.approveAll) {
+        const list = S.applications.filter((a) => a.domain === d.approveAll && a.status === "pending");
+        for (const a of list) await act("decide", { application: a.id, approve: true });
+        toast(`${list.length} accreditations written to the TrustRegistry`);
+      } else if (d.withdraw) act("withdraw", { org: d.withdraw, type: d.type }, "Accreditation withdrawn");
+      else if (d.apply) act("apply", { org: sel.org, type: d.apply }, d.apply === "all" ? "Applications sent to the domain authority" : "Application sent to the domain authority");
       else if (d.rejectReq) act("issue", { request: +d.rejectReq, approve: false }, "Request rejected");
       else if (d.revoke) {
         const r = await act("revoke", { credential: d.revoke, by: d.by }, d.by === "holder" ? "Reported lost on the RevocationRegistry" : "Revoked on the RevocationRegistry");

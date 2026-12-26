@@ -25,6 +25,8 @@ public final class DIDDocuments {
 
     /** Document of a domain authority: carries the domain's DisIMS public parameters. */
     public static JSONObject domainDocument(String domainDid, DomainParameters params) {
+        // [Technology] W3C DID: DID Core document of a domain, stored on the blockchain
+        // [Algorithm P1.4] Domain Setup: the DisIMS parameters go into the DID document
         String keyId = domainDid + "#params-1";
         return new JSONObject()
                 .put("@context", new JSONArray().put(DID_CONTEXT))
@@ -39,6 +41,7 @@ public final class DIDDocuments {
     /** Document of an issuing organisation: carries its DisIMS CA public key Z = e(g,g)^alpha. */
     public static JSONObject issuerDocument(String issuerDid, Element caPublicKeyZ) {
         DID d = DID.parse(issuerDid);
+        // [Technology] W3C DID: DID Core document of an organisation, with its public key Z
         String keyId = issuerDid + "#ca-key-1";
         return new JSONObject()
                 .put("@context", new JSONArray().put(DID_CONTEXT))

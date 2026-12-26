@@ -109,13 +109,14 @@ public final class CertificateImage {
             centered(g, "This is to certify that", new Font(Font.SERIF, Font.PLAIN, 22), INK, 255);
             boxes.put("name", centered(g, s.optString("name"), new Font(Font.SERIF, Font.BOLD, 42), NAVY, 312));
             int y = 372;
-            for (String f : s.keySet().stream().sorted(java.util.Comparator.comparingInt(CredentialCatalog::order)).toList()) {
+            for (String f : s.keySet().stream()
+                    .sorted(java.util.Comparator.comparingInt(k -> CredentialCatalog.order(type, k))).toList()) {
                 if (f.equals("name")) {
                     continue;
                 }
                 boxes.put(f, pair(g, CredentialCatalog.label(f) + ":", s.optString(f), label, value, y));
-                y += 52;
-                if (y > 580) {
+                y += s.length() > 5 ? 46 : 52;
+                if (y > 600) {
                     break;
                 }
             }
@@ -225,6 +226,7 @@ public final class CertificateImage {
     }
 
     static void embed(BufferedImage img, byte[] data) {
+        // [Technique] Steganography: the signed credential is hidden in the lowest bit of each colour
         Deflater d = new Deflater(Deflater.BEST_COMPRESSION);
         d.setInput(data);
         d.finish();
@@ -260,6 +262,7 @@ public final class CertificateImage {
 
     /** The credential hidden in a picture, or null when there is none (or it was damaged). */
     public static String extract(BufferedImage img) {
+        // [Algorithm P8.1] Certificate Image Check: read the hidden credential back from the security strip
         if (img.getWidth() != W || img.getHeight() != H) {
             return null;
         }
@@ -351,6 +354,8 @@ public final class CertificateImage {
      */
     public static List<Change> compare(Rendered expected, BufferedImage upload) {
         List<Change> out = new ArrayList<>();
+        // [Technique] Tamper detection: the certificate is drawn again from the signed values
+        // [Algorithm P8.2] Certificate Image Check: compare the upload with it pixel by pixel
         if (upload.getWidth() != W || upload.getHeight() != H) {
             out.add(new Change(new Rectangle(0, 0, W, H), List.of("picture size")));
             return out;

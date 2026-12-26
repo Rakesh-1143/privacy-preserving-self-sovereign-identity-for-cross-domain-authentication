@@ -15,6 +15,7 @@ public class Consortium {
     }
 
     public void admitDomain(DomainAuthority authority) {
+        // [Algorithm P1.1] Domain Setup: the consortium admits the domain on the TrustRegistry
         ledger.registerDomain(account, authority.domainId(), authority.account().address());
     }
 

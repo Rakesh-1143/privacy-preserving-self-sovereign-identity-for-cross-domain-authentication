@@ -61,6 +61,8 @@ public class Holder {
     }
 
     private Element deriveBeta(String issuerDid, byte[] credNonce) {
+        // [Technique] Key derivation: a separate key per credential, from one master secret in the wallet
+        // [Algorithm P4.2] Credential Issuance: beta_c = H(master secret, issuer DID, credential nonce)
         return Codec.hashToZr(Curve.pairing(), Codec.utf8("ppssi-cda/holder-key/v1"), masterSecret,
                 Codec.utf8(issuerDid), credNonce);
     }
@@ -75,6 +77,7 @@ public class Holder {
         Element pk = issuer.params().g().powZn(beta).getImmutable();
         String pkB64 = Codec.b64(pk);
         pending.put(pkB64, s);
+        // [Algorithm P4.3] Credential Issuance: prove possession of beta_c with a Schnorr proof
         return new JSONObject()
                 .put("issuer", issuerDid)
                 .put("nonce", issuerNonce)
@@ -99,6 +102,7 @@ public class Holder {
                 continue;
             }
             Element beta = deriveBeta(issuerDid, s.credNonce);
+            // [Algorithm P4.8] Credential Issuance: the wallet runs DisIMS UserVerify before it stores anything
             boolean ok = c.userVerify(issuer.caKeyZ(), beta, issuer.params().g(), issuer.params().w(),
                     issuer.params().v(), issuer.params().h(), issuer.params().u());
             if (ok && attributesMatch(vc, c)) {
@@ -156,6 +160,8 @@ public class Holder {
      */
     public String present(JSONObject request, String credentialId) {
         String type = request.getString("credentialType");
+        // [Technique] Selective disclosure: type and expiry are always shown, everything else is the holder's choice
+        // [Algorithm P5.1] Presentation: choose what to reveal, the rest stays in the wallet
         Set<String> wanted = new LinkedHashSet<>();
         wanted.add(VCFormat.ATTR_TYPE);
         wanted.add(VCFormat.ATTR_EXPIRY);
@@ -203,6 +209,8 @@ public class Holder {
                         .put("disclosedAttributes", new JSONArray(disclosed))
                         .put("pseudonym", Codec.b64(pkUA))
                         .put("proofValue", pi.encodeToJSONStrings()));
+        // [Technology] W3C Verifiable Presentation: the standard envelope a verifier receives
+        // [Algorithm P5.7] Presentation: send with challenge = nonce and domain = verifier DID
         JSONObject vp = new JSONObject()
                 .put("@context", VCFormat.contexts())
                 .put("type", new JSONArray().put("VerifiablePresentation"))
@@ -249,7 +257,9 @@ public class Holder {
                 DIDResolver.ResolvedIssuer issuer = resolver.resolveIssuer(s.issuerDid);
                 Element beta = deriveBeta(s.issuerDid, s.credNonce);
                 Element pk = issuer.params().g().powZn(beta).getImmutable();
+                // [Algorithm P7.3] Revocation: the holder proves ownership of the lost credential
                 SchnorrProof proof = SchnorrProof.prove(issuer.params().g(), beta, lostMessage(s.issuerDid));
+                // [Algorithm P7.4] Revocation: publish the report on the RevocationRegistry
                 ledger.reportLost(account, s.issuerDid, pk.toBytes(), proof.toBytes());
                 return;
             }
