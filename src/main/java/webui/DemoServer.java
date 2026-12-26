@@ -34,6 +34,7 @@ import com.sun.net.httpserver.HttpServer;
  * POST /api/try/revoke, POST /api/try/reset (see {@link TryItLab}).
  * Role portals: POST /api/portal/{action} (see {@link Portal#handle}).
  * Run with a second argument (ppssi-eth.properties) to use the deployed Solidity contracts on Ethereum.
+ * GET /api/code returns the source code shown on the pages (see {@link CodeCatalog}).
  * POST /api/disims/algorithms runs the eight base-paper algorithms once (see {@link BaseAlgorithms}).
  */
 public class DemoServer {
@@ -61,6 +62,7 @@ public class DemoServer {
     }
 
     public void start(int port) throws IOException {
+        // [Technology] REST API (JDK HTTP server): the portals talk to the protocol through JSON over HTTP
         server = HttpServer.create(new InetSocketAddress("localhost", port), 0);
         server.createContext("/api/", this::api);
         server.createContext("/", this::files);
@@ -91,6 +93,8 @@ public class DemoServer {
             if (p.length == 3 && p[2].equals("state")) {
                 out = new JSONObject().put("disims", disims.nextStep()).put("ppssi", ppssi.nextStep())
                         .put("steps", Scenario.STEPS);
+            } else if (p.length == 3 && p[2].equals("code")) {
+                out = CodeCatalog.toJSON();
             } else if (!"POST".equals(ex.getRequestMethod())) {
                 code = 405;
                 out = new JSONObject().put("ok", false).put("error", "use POST");

@@ -1,6 +1,6 @@
 // PPSSI-CDA dashboard: "Workflow" and "Algorithms" pages.
 // The content describes what the Java and Solidity code in this repository really does;
-// every algorithm names the class and method that runs it.
+// the code under every algorithm is the marked code of that algorithm (see code.js).
 "use strict";
 
 (() => {
@@ -33,7 +33,6 @@
         { t: "Put the parameters in a W3C DID document", f: "verificationMethod: DisIMSPublicParameters2026", o: "new" },
         { t: "Publish it on the blockchain", f: "DIDRegistry.register(did:ppssi:d, doc)", o: "new" },
       ],
-      code: ["DomainAuthority.publish()", "DomainParameters.setup()", "Consortium.admitDomain()"],
     },
     {
       n: 2, name: "Issuer Registration", origin: "ext", run: "network", phase: 2,
@@ -47,7 +46,6 @@
         { t: "Publish Z in the issuer's DID document", f: "DIDRegistry.register(did:ppssi:d:n, doc)", o: "new" },
         { t: "Domain authority accredits the issuer for type T", f: "TrustRegistry.accreditIssuer(d, issuerDid, T, true)", o: "new" },
       ],
-      code: ["Issuer(...) and Issuer.register()", "DomainAuthority.accredit()", "TrustRegistry.sol"],
     },
     {
       n: 3, name: "Cross-Domain Trust Rule", origin: "new", run: "network", phase: 3,
@@ -60,7 +58,6 @@
         { t: "Verifiers read the rule when checking", f: "isTrusted = active(d<sub>V</sub>) &and; active(d<sub>I</sub>) &and; (d<sub>V</sub> = d<sub>I</sub> &or; rule exists)", o: "new" },
         { t: "Example in the demo", f: "finance accepts DegreeCredential from education, not health data", o: "new" },
       ],
-      code: ["DomainAuthority.trust()", "TrustRegistry.isTrusted()"],
     },
     {
       n: 4, name: "Credential Issuance", origin: "ext", run: "issue", phase: 4,
@@ -78,7 +75,6 @@
         { t: "Wrap c in a W3C Verifiable Credential", f: "proof type DisIMSAnonymousCredential2026", o: "new" },
         { t: "Wallet runs DisIMS UserVerify and stores it", f: "e(c<sub>0</sub>, g) = Z<sup>&beta;<sub>c</sub></sup> &middot; e(w, c<sub>1</sub>)", o: "base" },
       ],
-      code: ["Holder.requestCredential() / receive()", "Issuer.issue()", "Credential.generate() / userVerify()"],
     },
     {
       n: 5, name: "Selective-Disclosure Presentation", origin: "ext", run: "verify", phase: 5,
@@ -95,7 +91,6 @@
         { t: "Responses", f: "s = x &minus; f&middot;&beta;<sub>c</sub>,&nbsp; o = d &minus; f&middot;&beta;<sub>c</sub>t", o: "base" },
         { t: "Send as a W3C VP with challenge N and domain = verifier DID", f: "only the disclosed claims, no name, no id", o: "new" },
       ],
-      code: ["Holder.present()", "CredentialPI.show(..., context)", "DisIMSUtiltities.bindContext()"],
     },
     {
       n: 6, name: "Cross-Domain Verification", origin: "new", run: "verify", phase: 6, flow: true,
@@ -112,7 +107,6 @@
         { t: "DisIMS Check", f: "S<sup>s</sup>(e(c&prime;<sub>0</sub>,g)/e(w,c&prime;<sub>1</sub>))<sup>f</sup> = Y,&nbsp; W<sup>s</sup>pk<sub>UA</sub><sup>f</sup> = X, &hellip;", o: "base", r: "altered or forged" },
         { t: "DisIMS Revoke", f: "for each pk<sub>c</sub> on RevocationRegistry: e(pk<sub>UA</sub>, g) = e(pk<sub>c</sub>, W) ?", o: "ext", r: "revoked" },
       ],
-      code: ["Verifier.verify(): one row per step on the Verify page"],
     },
     {
       n: 7, name: "Revocation", origin: "ext", run: "security", phase: 7,
@@ -127,7 +121,6 @@
         { t: "Publish the report", f: "RevocationRegistry.reportLost(issuerDid, pk<sub>c</sub>, &pi;)", o: "new" },
         { t: "Verifiers test every presentation against the list", f: "e(pk<sub>UA</sub>, g) = e(pk<sub>c</sub>, W)  (P6, step 7)", o: "base" },
       ],
-      code: ["Issuer.revoke()", "Holder.reportLost()", "RevocationRegistry.sol"],
     },
     {
       n: 8, name: "Certificate Image Check", origin: "new", run: "photo", phase: 6, flow: true,
@@ -141,7 +134,6 @@
         { t: "Wallet presents the hidden VC; run P6", f: "signature, trust, revocation", o: "new", r: "UNTRUSTED ISSUER / REVOKED" },
         { t: "All checks pass", f: "VALID", o: "new" },
       ],
-      code: ["CertificateImage.extract() / render() / compare()", "TryItLab.verifyPhoto()"],
     },
   ];
 
@@ -155,24 +147,21 @@
         { t: "Select a bilinear pairing", f: "e : G &times; G &rarr; G<sub>T</sub>" },
         { t: "Select random generators", f: "w, v, h, u &larr; G" },
       ],
-      ours: "Run by every domain authority, and published on-chain (P1).",
-      code: ["DisIMS()", "DomainParameters.setup()"] },
+      ours: "Run by every domain authority, and published on-chain (P1).", },
     { n: 2, name: "CKeyGen", run: "network",
       input: ["params"], output: ["msk<sub>CA</sub> = &alpha;", "mpk<sub>CA</sub> = e(g, g)<sup>&alpha;</sup>"],
       steps: [
         { t: "Select a random secret", f: "&alpha; &larr; Z<sub>q</sub><sup>*</sup>" },
         { t: "Compute the public key", f: "mpk<sub>CA</sub> = e(g, g)<sup>&alpha;</sup>" },
       ],
-      ours: "Run by every issuer; mpk<sub>CA</sub> goes in its DID document (P2).",
-      code: ["CAKey.genKeys()"] },
+      ours: "Run by every issuer; mpk<sub>CA</sub> goes in its DID document (P2).", },
     { n: 3, name: "UKeyGen", run: "issue",
       input: ["params"], output: ["sk<sub>U</sub> = &beta;", "pk<sub>U</sub> = g<sup>&beta;</sup>"],
       steps: [
         { t: "Select a random secret", f: "&beta; &larr; Z<sub>q</sub><sup>*</sup>" },
         { t: "Compute the public key", f: "pk<sub>U</sub> = g<sup>&beta;</sup>" },
       ],
-      ours: "Extended: one key per credential, &beta;<sub>c</sub> = H(m &#8214; issuer &#8214; n<sub>c</sub>), so credentials cannot be linked by a shared key (P4, step 2).",
-      code: ["UKey.genKeys()", "UKey(pairing, g, beta)"] },
+      ours: "Extended: one key per credential, &beta;<sub>c</sub> = H(m &#8214; issuer &#8214; n<sub>c</sub>), so credentials cannot be linked by a shared key (P4, step 2).", },
     { n: 4, name: "Issue", run: "issue",
       input: ["params, msk<sub>CA</sub>", "pk<sub>U</sub>, attributes A = (A<sub>1</sub> &hellip; A<sub>n</sub>)"], output: ["c = (c<sub>0</sub>, c<sub>1</sub>, {c<sub>2,i</sub>, c<sub>3,i</sub>})"],
       steps: [
@@ -180,16 +169,14 @@
         { t: "Bind the user key", f: "c<sub>0</sub> = pk<sub>U</sub><sup>&alpha;</sup> &middot; w<sup>r</sup>,&nbsp; c<sub>1</sub> = g<sup>r</sup>" },
         { t: "Bind every attribute", f: "c<sub>2,i</sub> = g<sup>r<sub>i</sub></sup>,&nbsp; c<sub>3,i</sub> = (u<sup>A<sub>i</sub></sup>h)<sup>r<sub>i</sub></sup> &middot; v<sup>r</sup>" },
       ],
-      ours: "Used as it is; the result travels inside a W3C Verifiable Credential (P4).",
-      code: ["Credential.generate()"] },
+      ours: "Used as it is; the result travels inside a W3C Verifiable Credential (P4).", },
     { n: 5, name: "UserVerify", run: "issue",
       input: ["params, mpk<sub>CA</sub>, A, c, sk<sub>U</sub>"], output: ["1 (correct) or 0"],
       steps: [
         { t: "Check the key part", f: "e(c<sub>0</sub>, g) = mpk<sub>CA</sub><sup>&beta;</sup> &middot; e(w, c<sub>1</sub>)" },
         { t: "Check the attribute part", f: "e(&prod;c<sub>3,i</sub>, g) = e(&prod;c<sub>2,i</sub><sup>A<sub>i</sub></sup>, u) &middot; e(&prod;c<sub>2,i</sub>, h) &middot; e(c<sub>1</sub>, v)<sup>n</sup>" },
       ],
-      ours: "Run by the holder's wallet before it stores a credential (P4, last step).",
-      code: ["Credential.userVerify()"] },
+      ours: "Run by the holder's wallet before it stores a credential (P4, last step).", },
     { n: 6, name: "Show", run: "verify",
       input: ["params, mpk<sub>CA</sub>, c, sk<sub>U</sub>", "attributes to reveal A<sub>V</sub> &sube; A"], output: ["(c&prime;, A<sub>V</sub>, &pi;<sub>c</sub>, pk<sub>UA</sub>)"],
       steps: [
@@ -199,8 +186,7 @@
         { t: "Commitments", f: "X = W<sup>x</sup>, Y = S<sup>x</sup>, D = g<sup>d</sup>, E = mpk<sub>CA</sub><sup>d</sup>" },
         { t: "Challenge and responses", f: "f = H(c&prime;, S, W, X, Y, D, E, pk<sub>UA</sub>);&nbsp; s = x &minus; f&beta;,&nbsp; o = d &minus; f&middot;sk<sub>UA</sub>" },
       ],
-      ours: "Extended: the challenge f also hashes the verifier's DID and a one-time nonce, so a proof cannot be replayed (P5).",
-      code: ["CredentialPI.show()"] },
+      ours: "Extended: the challenge f also hashes the verifier's DID and a one-time nonce, so a proof cannot be replayed (P5).", },
     { n: 7, name: "Check", run: "verify",
       input: ["params, mpk<sub>CA</sub>, c&prime;, A<sub>V</sub>, &pi;<sub>c</sub>, pk<sub>UA</sub>"], output: ["1 (valid) or 0"],
       steps: [
@@ -209,8 +195,7 @@
         { t: "Ownership of the pseudonym", f: "W<sup>s</sup> &middot; pk<sub>UA</sub><sup>f</sup> = X,&nbsp; g<sup>o</sup> &middot; pk<sub>UA</sub><sup>f</sup> = D" },
         { t: "Revealed attributes", f: "e(&prod;c&prime;<sub>3,i</sub>, g) = e(&prod;c&prime;<sub>2,i</sub><sup>A<sub>i</sub></sup>, u) &middot; e(&prod;c&prime;<sub>2,i</sub>, h) &middot; e(c&prime;<sub>1</sub>, v)<sup>|A<sub>V</sub>|</sup>" },
       ],
-      ours: "Step 6 of the cross-domain verifier, with keys and parameters read from the blockchain (P6).",
-      code: ["CredentialPI.check()"] },
+      ours: "Step 6 of the cross-domain verifier, with keys and parameters read from the blockchain (P6).", },
     { n: 8, name: "MintVerify", run: null,
       input: ["params, mpk<sub>CA</sub>", "k shown credentials {c&prime;, A<sub>V</sub>, &pi;<sub>c</sub>, pk<sub>UA</sub>}"], output: ["1 (all valid) or 0"],
       steps: [
@@ -218,8 +203,7 @@
         { t: "Check all k proofs in one product", f: "&prod;S<sub>j</sub><sup>s<sub>j</sub></sup> &middot; e(&prod;c&prime;<sub>0,j</sub><sup>f<sub>j</sub></sup>, g) / e(w, &prod;c&prime;<sub>1,j</sub><sup>f<sub>j</sub></sup>) = &prod;Y<sub>j</sub>" },
         { t: "Same for E, X, D and the attribute equation", f: "one pairing product instead of k separate Checks" },
       ],
-      ours: "Kept as in DisIMS. The dashboard verifier checks one presentation at a time, so MintVerify runs from the live panel above.",
-      code: ["CredentialPI.mintVerify()"] },
+      ours: "Kept as in DisIMS. The dashboard verifier checks one presentation at a time, so MintVerify runs from the live panel above.", },
   ];
 
   // ------------------------------------------------------------------ workflow phases
@@ -359,6 +343,7 @@
     svg.classList.toggle("focus", n > 0);
     $$(".wf-edge", svg).forEach((g) => g.classList.toggle("on", +g.dataset.phase === n));
     $$(".wf-node", svg).forEach((g) => g.classList.toggle("on", n > 0 && ACT_IN[n].includes(g.dataset.act)));
+    document.dispatchEvent(new CustomEvent("ppssi:phase", { detail: n }));
     $$(".wf-con", svg).forEach((g) => g.classList.toggle("on", n > 0 && CON_IN[n].includes(g.dataset.con)));
     const d = $("#wfDetail");
     if (!n) {
@@ -376,7 +361,8 @@
         ${p.contracts.length ? `<div class="sec-title">Smart contracts</div><div>${p.contracts.map((c) => `<span class="chip seen">${c}</span>`).join("")}</div>` : `<div class="sec-title">Smart contracts</div><div class="wf-who">None: off-chain between the two parties</div>`}
         <div class="sec-title">Algorithm</div>
         <button class="alg-link" data-alg-go="P${a.n}"><span class="an">P${a.n}</span>${a.name} ${tag(a.origin)}<span class="arr">&rarr;</span></button>
-        <button class="ghost small run-link" data-go="${PAGE[p.run]}">See it run live &rarr;</button>`;
+        <div class="row-buttons"><button class="primary small" data-phase-code="${p.n}">Show the code</button>
+        <button class="ghost small" data-go="${PAGE[p.run]}">See it run live &rarr;</button></div>`;
     }
   }
 
@@ -503,10 +489,11 @@
         <div class="sec-title">Steps</div>
         <ol class="steps">${stepsHtml(b.steps, false, "base")}</ol>
         <div class="vs one"><div><div class="io-k">In PPSSI-CDA</div>${b.ours}</div></div>
+        <div class="sec-title">Implementation</div><div id="algCode"></div>
         <div class="alg-foot">
-          <div class="code-ref"><span class="io-k">Runs in</span>${b.code.map((c) => `<code>${c}</code>`).join("")}</div>
           ${b.run ? `<button class="primary small" data-go="${PAGE[b.run]}">See it run live &rarr;</button>` : ""}
         </div>`;
+      window.ppssiAlgorithmCode($("#algCode"), key, $$("#algCard .steps > .st"));
       return;
     }
     const a = ALGS[n - 1];
@@ -527,15 +514,23 @@
         <div><div class="io-k">Base paper</div>${a.base}</div>
         <div><div class="io-k">PPSSI-CDA</div>${a.ours}</div>
       </div>
+      <div class="sec-title">Implementation</div><div id="algCode"></div>
       <div class="alg-foot">
-        <div class="code-ref"><span class="io-k">Runs in</span>${a.code.map((c) => `<code>${c}</code>`).join("")}</div>
         <button class="primary small" data-go="${PAGE[a.run]}">See it run live &rarr;</button>
       </div>`;
   }
 
   // ------------------------------------------------------------------ wiring
 
+  window.ppssiAlgorithmName = (key) => (key[0] === "D" ? BASE : ALGS)[+key.slice(1) - 1].name;
+
   document.addEventListener("click", (e) => {
+    const c = e.target.closest("[data-phase-code]");
+    if (c) {
+      stopPlay();
+      document.dispatchEvent(new CustomEvent("ppssi:showphase", { detail: +c.dataset.phaseCode }));
+      return;
+    }
     const p = e.target.closest("[data-phase-go]");
     if (p) { stopPlay(); setPhase(+p.dataset.phaseGo); return; }
     const g = e.target.closest("[data-alg-go]");
@@ -554,5 +549,5 @@
   }).observe($("#workflowPage").closest(".page"), { attributes: true, attributeFilter: ["hidden"] });
 
   renderWorkflow();
-  renderAlgorithms();
+  document.addEventListener("DOMContentLoaded", renderAlgorithms);
 })();

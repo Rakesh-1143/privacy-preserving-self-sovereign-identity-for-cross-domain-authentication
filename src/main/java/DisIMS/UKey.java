@@ -33,7 +33,9 @@ public class UKey {
     }
 
     public void genKeys() {
+        // [Algorithm D3.1] UKeyGen: the user selects a random secret key beta
         beta = pairing.getZr().newRandomElement().getImmutable();
+        // [Algorithm D3.2] UKeyGen: public key pk_U = g^beta
         pk_U = g.powZn(beta).getImmutable();
     }
 

@@ -107,6 +107,7 @@ public class Credential {
             Element u) {
         attributes = attr;
         int noOfAttributes = attributes.length;
+        // [Algorithm D4.1] Issue: random values r, r_1 ... r_n, new for every credential
         Element r = pairing.getZr().newRandomElement().getImmutable();
         Element rs[] = new Element[noOfAttributes];
 
@@ -117,12 +118,14 @@ public class Credential {
         Element pk_U = uKey.getPk_U();
         Element alpha = caKey.getAlpha();
 
+        // [Algorithm D4.2] Issue: bind the user key, c0 = pk_U^alpha * w^r and c1 = g^r
         c0 = pk_U.powZn(alpha).mul(w.powZn(r));
         c1 = g.powZn(r);
 
         c2 = new Element[noOfAttributes];
         c3 = new Element[noOfAttributes];
         for (int i = 0; i < noOfAttributes; i++) {
+            // [Algorithm D4.3] Issue: sign attribute A_i, c2 = g^r_i and c3 = (u^A_i * h)^r_i * v^r
             c2[i] = g.powZn(rs[i]);
             c3[i] = (u.powZn(attributes[i]).mul(h)).powZn(rs[i]).mul(v.powZn(r));
         }
@@ -130,6 +133,7 @@ public class Credential {
 
     public boolean userVerify(Element Z, Element beta, Element g, Element w, Element v, Element h, Element u) {
 
+        // [Algorithm D5.1] UserVerify: key part, e(c0, g) = Z^beta * e(w, c1)
         Element lhs1 = pairing.pairing(c0, g);
         // System.out.println("LHS1 = " + lhs1);
         Element rhs1 = Z.powZn(beta).mul(pairing.pairing(w, c1));
@@ -138,6 +142,7 @@ public class Credential {
             return false;
 
         int noOfAttributes = attributes.length;
+        // [Algorithm D5.2] UserVerify: attribute part, one pairing equation for all attributes together
         Element productOfC3 = c3[0];
         for (int i = 1; i < noOfAttributes; i++) {
             productOfC3 = productOfC3.mul(c3[i]);

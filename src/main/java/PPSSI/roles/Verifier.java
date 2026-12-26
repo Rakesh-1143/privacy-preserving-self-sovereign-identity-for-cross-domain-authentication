@@ -85,6 +85,7 @@ public class Verifier {
         JSONObject vp;
         JSONObject vc;
         try {
+            // [Algorithm P6.1] Cross-Domain Verification: format, it must be a W3C presentation with one credential
             vp = new JSONObject(vpJson);
             if (!VCFormat.hasVcContext(vp) || !VCFormat.hasType(vp, "VerifiablePresentation")) {
                 return res.fail("format", "not a W3C Verifiable Presentation");
@@ -103,6 +104,8 @@ public class Verifier {
             return res.fail("format", "unreadable presentation: " + e.getMessage());
         }
 
+        // [Technique] Replay protection: a copied or forwarded proof stops here
+        // [Algorithm P6.2] Cross-Domain Verification: binding to this verifier and a single-use nonce
         // 1. binding to this verifier and a fresh, single-use nonce
         JSONObject binding = vp.getJSONObject("proof");
         String nonce = binding.optString("challenge");
@@ -121,6 +124,7 @@ public class Verifier {
         }
         res.pass("binding", "bound to " + did + " and single-use nonce " + nonce);
 
+        // [Algorithm P6.3] Cross-Domain Verification: issuer key Z and domain parameters from the blockchain
         // 2. resolve issuer DID + domain parameters
         String issuerDid = vc.getString("issuer");
         String type = VCFormat.credentialType(vc);
@@ -132,6 +136,7 @@ public class Verifier {
         }
         res.pass("issuer DID", issuerDid + " resolved; domain '" + issuer.domainId() + "' parameters resolved");
 
+        // [Algorithm P6.4] Cross-Domain Verification: is the issuer accredited, and does this domain trust that domain
         // 3. cross-domain trust
         if (!type.equals(request.getString("credentialType"))) {
             return res.fail("trust", "requested " + request.getString("credentialType") + " but got " + type);
@@ -146,6 +151,7 @@ public class Verifier {
         res.pass("trust", issuerDid + " accredited for " + type + "; '" + domainId + "' trusts '"
                 + issuer.domainId() + "'");
 
+        // [Algorithm P6.5] Cross-Domain Verification: all requested details are present and the credential is not expired
         // 4. disclosure policy + expiry
         JSONObject proof = vc.getJSONObject("proof");
         JSONArray disclosedNames = proof.getJSONArray("disclosedAttributes");
@@ -195,6 +201,7 @@ public class Verifier {
         }
         res.pass("disclosure", "disclosed only " + values.keySet() + " (+ signed type and expiry " + exp + ")");
 
+        // [Algorithm P6.6] Cross-Domain Verification: DisIMS Check, an edited value fails here
         // 5. DisIMS Check of the selective-disclosure proof, bound to this verifier + nonce
         Pairing pairing = Curve.pairing();
         DomainParameters p = issuer.params();
@@ -213,6 +220,7 @@ public class Verifier {
         }
         res.pass("DisIMS Check", "issuer signature on disclosed attributes and holder ownership proven");
 
+        // [Algorithm P6.7 P7.5] Cross-Domain Verification: DisIMS Revoke test against the RevocationRegistry
         // 6. revocation (DisIMS Revoke: e(pk_UA, g) == e(pk_c, W) for each published pk_c)
         Element lhs = pairing.pairing(pkUA, p.g());
         int checked = 0;

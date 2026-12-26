@@ -13,8 +13,11 @@ public class DisIMS {
     Element g, w, v, h, u;
 
     public DisIMS() {
+        // [Algorithm D1.1] Setup: load the type A curve, a group G of prime order q
         parameters = PairingFactory.getPairingParameters("params/curves/a.properties");
+        // [Algorithm D1.2] Setup: select the bilinear pairing e : G x G -> GT
         pairing = PairingFactory.getPairing(parameters);
+        // [Algorithm D1.3] Setup: random generators g, w, v, h, u of G
         g = pairing.getG1().newRandomElement().getImmutable();
         w = pairing.getG1().newRandomElement().getImmutable();
         v = pairing.getG1().newRandomElement().getImmutable();

@@ -109,4 +109,90 @@ public class PortalTest {
 
         assertTrue(p.state().getInt("txCount") > 15);
     }
+
+    /** A valid value for every field, as the form suggests it. */
+    private static JSONObject example(CredentialCatalog.Type t) {
+        JSONObject c = new JSONObject();
+        t.fields().forEach(f -> c.put(f, CredentialCatalog.field(f).example()));
+        return c;
+    }
+
+    @Test
+    public void everyCertificateTypeIsIssuedVerifiedAndDrawn() {
+        String verifier = register("Any Verifier", "finance", "verifier");
+        String w = p.createWallet(o("name", "Ravi Kumar")).getString("created");
+        for (String domain : new String[] { "education", "healthcare", "finance", "government" }) {
+            assertTrue(domain, CredentialCatalog.ofDomain(domain).size() >= 4);
+            String org = register("Issuer of " + domain, domain, "issuer");
+            p.apply(o("org", org, "type", "all")); // one click for every type of the domain
+            JSONArray apps = p.state().getJSONArray("applications");
+            for (int i = 0; i < apps.length(); i++) {
+                if (apps.getJSONObject(i).getString("status").equals("pending")) {
+                    p.decide(o("application", apps.getJSONObject(i).getInt("id"), "approve", true));
+                }
+            }
+            for (CredentialCatalog.Type t : CredentialCatalog.ofDomain(domain)) {
+                if (!domain.equals("finance")) {
+                    p.setTrust(o("domain", "finance", "issuerDomain", domain, "type", t.id(), "trusted", true));
+                }
+                String cred = issueTo(w, org, t.id(), example(t));
+                String[] all = t.fields().toArray(new String[0]);
+                JSONObject r = ask(verifier, t.id(), w, cred, all[all.length - 1]);
+                assertTrue(t.id() + r, r.getBoolean("accepted"));
+                JSONObject pic = p.certificate(o("credential", cred));
+                assertEquals(t.id(), t.fields().size(), pic.getJSONObject("boxes").length());
+                assertEquals("VALID", p.photo(o("org", verifier, "image", pic.getString("png"))).getString("headline"));
+            }
+        }
+    }
+
+    private void refused(String type, String field, String value) {
+        CredentialCatalog.Type t = CredentialCatalog.get(type);
+        java.util.Map<String, String> c = new java.util.HashMap<>();
+        example(t).toMap().forEach((k, v) -> c.put(k, v.toString()));
+        CredentialCatalog.validate(t, c);
+        c.put(field, value);
+        try {
+            CredentialCatalog.validate(t, c);
+        } catch (IllegalArgumentException e) {
+            return;
+        }
+        org.junit.Assert.fail(type + " accepted " + field + " = " + value);
+    }
+
+    @Test
+    public void wrongValuesAreRefusedBeforeSigning() {
+        refused("DegreeCredential", "graduationYear", "2126");
+        refused("DegreeCredential", "graduationYear", "20-26");
+        refused("DegreeCredential", "name", "Ravi123");
+        refused("MarksMemoCredential", "percentage", "140");
+        refused("MarksMemoCredential", "cgpa", "11");
+        refused("BloodGroupCredential", "bloodGroup", "Z+");
+        refused("CitizenIdCredential", "dateOfBirth", "2004-02-31");
+        refused("CitizenIdCredential", "dateOfBirth", "2999-01-01");
+        refused("DischargeCredential", "dischargeDate", "2026-02-01");
+        refused("InterestCredential", "financialYear", "2025-27");
+        refused("BalanceCredential", "balance", "-5");
+    }
+
+    @Test
+    public void theSameOrganisationCannotRegisterTwice() {
+        register("JNTU Anantapur", "education", "issuer");
+        try {
+            register("jntu anantapur", "education", "issuer");
+        } catch (IllegalArgumentException e) {
+            assertTrue(e.getMessage().contains("already registered"));
+            return;
+        }
+        org.junit.Assert.fail("registered twice");
+    }
+
+    @Test
+    public void everyTransactionNamesTheCodeThatSentIt() {
+        register("JNTU Anantapur", "education", "issuer");
+        JSONObject tx = p.state().getJSONArray("transactions").getJSONObject(0);
+        assertEquals("PPSSI.roles.Issuer.register", tx.getString("caller"));
+        String line = CodeCatalog.file("Issuer.java").text().split("\n")[tx.getInt("callerLine") - 1];
+        assertTrue(line, line.contains("ledger.registerDID"));
+    }
 }

@@ -29,6 +29,7 @@ public class InMemoryLedger implements Ledger {
         this.governance = governance.address();
     }
 
+    // [Technique] Ledger simulation: the rules and messages of the Solidity contracts, without a chain
     private static void require(boolean cond, String msg) {
         if (!cond) {
             throw new LedgerException(msg);

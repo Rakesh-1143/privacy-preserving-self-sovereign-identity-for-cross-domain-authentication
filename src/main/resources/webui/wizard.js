@@ -19,6 +19,7 @@ const ICONS = {
   upload: P('<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>'),
   flow: P('<rect x="3" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="16" width="7" height="5" rx="1.5"/><path d="M6.5 8v4.5h11V16"/><path d="M15 13.5l2.5 2.5 2.5-2.5"/>'),
   code: P('<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/>'),
+  sigma: P('<path d="M17 5H6l6.5 7L6 19h11"/>'),
   plus: P('<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/>'),
   office: P('<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M2 21h20M8 7h4M8 11h4M8 15h4"/>'),
   wallet: P('<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2M6 6l9-3 2 3"/>'),
@@ -103,7 +104,8 @@ function stepCard(n) {
 
 function checksHtml(checks) {
   return `<ul class="checks">${checks.map((c) => `<li><span class="${c.ok ? "ok" : "bad"}">${c.ok ? "&#10003;" : "&#10007;"}</span>
-    <span><span class="name">${esc(c.name)}</span> <span class="d">${esc(c.detail)}</span></span></li>`).join("")}</ul>`;
+    <span><span class="name">${esc(c.name)}</span> <span class="d">${esc(c.detail)}</span>
+    ${c.line ? `<button class="src" data-src="Verifier.java:${c.line}" title="Show the line that decided this">Verifier.java:${c.line}</button>` : ""}</span></li>`).join("")}</ul>`;
 }
 window.ppssiChecks = checksHtml;
 
@@ -188,7 +190,7 @@ function start() {
     }
   });
   document.addEventListener("keydown", (e) => {
-    if (e.target.closest("input, select, textarea")) return;
+    if (e.target.closest("input, select, textarea, .listing")) return;
     if (e.key === "ArrowRight") go(state.page + 1);
     if (e.key === "ArrowLeft") go(state.page - 1);
   });

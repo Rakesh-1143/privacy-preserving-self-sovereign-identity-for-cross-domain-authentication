@@ -83,6 +83,7 @@ public class EthereumLedger implements Ledger {
         if (from.privateKeyHex() == null) {
             throw new IllegalArgumentException("account " + from.name() + " has no private key");
         }
+        // [Technology] Ethereum (web3j): sends a signed transaction to the smart contract
         Function f = new Function(fn, Arrays.asList(inputs), Collections.emptyList());
         String data = FunctionEncoder.encode(f);
         try {

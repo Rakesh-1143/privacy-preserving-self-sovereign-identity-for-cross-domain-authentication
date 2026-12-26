@@ -48,7 +48,7 @@ public class PPSSIScenario extends Scenario {
         StepResult s = new StepResult(step, acc ? "ACCEPTED" : "REJECTED", acc == wantAccepted ? "ok" : "weak",
                 summary);
         for (VerificationResult.Step st : r.steps()) {
-            s.check(st.name(), st.ok(), st.detail());
+            s.check(st.name(), st.ok(), st.detail(), st.line());
         }
         return s;
     }
@@ -94,6 +94,7 @@ public class PPSSIScenario extends Scenario {
                 bank.register();
                 bank2 = new Verifier("finance", "hdfc-bank", Account.simulated("hdfc-bank"), ledger);
                 bank2.register();
+                // [Algorithm P3.3] Cross-Domain Trust Rule: finance accepts degrees, it does not accept medical data
                 finance.trust("education", "DegreeCredential");
                 long d = System.nanoTime() - t;
                 return new StepResult(2, "DONE", "info",

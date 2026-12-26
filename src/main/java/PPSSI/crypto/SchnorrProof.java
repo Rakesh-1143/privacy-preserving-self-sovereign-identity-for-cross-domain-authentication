@@ -24,6 +24,7 @@ public final class SchnorrProof {
     public static SchnorrProof prove(Element g, Element beta, String message) {
         Pairing p = Curve.pairing();
         Element pk = g.powZn(beta).getImmutable();
+        // [Technique] Zero-knowledge proof: Schnorr proof, shows that the prover knows beta but never reveals it
         Element r = p.getZr().newRandomElement().getImmutable();
         Element R = g.powZn(r).getImmutable();
         Element c = challenge(g, pk, R, message);
@@ -33,6 +34,7 @@ public final class SchnorrProof {
 
     public boolean verify(Element g, Element pk, String message) {
         Element c = challenge(g, pk, R, message);
+        // [Technique] Zero-knowledge proof: accept only when g^z = R * pk^c
         return g.powZn(z).isEqual(R.mul(pk.powZn(c)));
     }
 

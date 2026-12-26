@@ -21,6 +21,7 @@
   <header class="topbar">
     <div><div class="crumb" id="crumb"></div><h1 id="pageTitle"></h1></div>
     <div class="top-nav">
+      <button id="viewCode" class="code-btn" aria-expanded="false"><span class="ci" data-icon="code"></span> View code</button>
       <button id="prev" class="ghost">&larr; Back</button>
       <button id="next" class="primary">Next &rarr;</button>
     </div>
@@ -56,14 +57,20 @@
         <li>W3C DID and Verifiable Credential formats, on-chain trust registry</li>
         <li>Replay-proof presentations, per-credential keys, smart-contract revocation</li></ul></div>
     </div>
-    <div class="kpis" id="kpis"></div>
+    <div class="facts">
+      <div><b data-count="algorithms">16</b><span>algorithms, 8 from the base paper and 8 proposed</span></div>
+      <div><b id="typeCount">19</b><span>certificate types in four domains</span></div>
+      <div><b data-count="contracts">3</b><span>Solidity smart contracts</span></div>
+      <div><b>7</b><span>checks before a certificate is accepted</span></div>
+    </div>
+    <h3 class="block-title">What it does, and the code that does it</h3>
     <div class="tiles">
-      <div class="tile"><span class="ti" data-icon="globe"></span><b>Cross-domain</b><small>Verify across organisations</small></div>
-      <div class="tile"><span class="ti" data-icon="id"></span><b>W3C DID &amp; VC</b><small>Standard identity format</small></div>
-      <div class="tile"><span class="ti" data-icon="link"></span><b>Trust registry</b><small>On-chain trust rules</small></div>
-      <div class="tile"><span class="ti" data-icon="lock"></span><b>Selective disclosure</b><small>Unlinkable proofs</small></div>
-      <div class="tile"><span class="ti" data-icon="ban"></span><b>Revocation</b><small>Smart-contract registry</small></div>
-      <div class="tile"><span class="ti" data-icon="image"></span><b>Photo verification</b><small>Detects edited certificates</small></div>
+      <button class="tile" data-kind="Technique" data-marker="Cross-domain resolution"><span class="ti" data-icon="globe"></span><b>Cross-domain</b><small>A certificate from one organisation is checked by any other</small><span class="see">Show the code</span></button>
+      <button class="tile" data-kind="Technology" data-marker="W3C DID"><span class="ti" data-icon="id"></span><b>W3C DID &amp; VC</b><small>One common format every organisation can read</small><span class="see">Show the code</span></button>
+      <button class="tile" data-kind="Technology" data-marker="Smart contract (Solidity)"><span class="ti" data-icon="link"></span><b>Trust registry</b><small>Who may issue, and which domain trusts which</small><span class="see">Show the code</span></button>
+      <button class="tile" data-kind="Technique" data-marker="Selective disclosure"><span class="ti" data-icon="lock"></span><b>Selective disclosure</b><small>Only the needed details leave the wallet</small><span class="see">Show the code</span></button>
+      <button class="tile" data-kind="Technique" data-marker="Revocation"><span class="ti" data-icon="ban"></span><b>Revocation</b><small>Lost and wrong certificates are cancelled at once</small><span class="see">Show the code</span></button>
+      <button class="tile" data-kind="Technique" data-marker="Tamper detection"><span class="ti" data-icon="image"></span><b>Photo verification</b><small>Finds edits made to a certificate picture</small><span class="see">Show the code</span></button>
     </div>
   </section>
 
@@ -73,7 +80,7 @@
   </section>
 
   <!-- 3 Algorithms -->
-  <section class="page" data-title="Algorithms" data-group="Project design" data-icon="code" hidden>
+  <section class="page" data-title="Algorithms" data-group="Project design" data-icon="sigma" hidden>
     <div id="algorithmsPage"></div>
   </section>
 
@@ -171,10 +178,17 @@
     <div class="panel"><table class="tbl tx" id="txTable"></table></div>
   </section>
 
+  <!-- 11 Source code -->
+  <section class="page wide" data-title="Source code" data-group="Evaluation" data-icon="code" hidden>
+    <div id="sourcePage"></div>
+  </section>
+
   </main>
+  <section class="dock" id="codeDock" aria-label="Code behind this page" hidden></section>
 </div>
 
 <script src="design.js"></script>
+<script src="code.js"></script>
 <script src="portal.js"></script>
 <script src="wizard.js"></script>
 </body>

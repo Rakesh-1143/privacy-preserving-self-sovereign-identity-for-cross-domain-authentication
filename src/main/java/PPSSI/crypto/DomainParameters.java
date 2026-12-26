@@ -25,6 +25,7 @@ public final class DomainParameters {
 
     /** DisIMS Setup(1^lambda) for one domain. */
     public static DomainParameters setup() {
+        // [Algorithm P1.3] Domain Setup: random generators g, w, v, h, u of this domain
         Pairing p = Curve.pairing();
         return new DomainParameters(p.getG1().newRandomElement(), p.getG1().newRandomElement(),
                 p.getG1().newRandomElement(), p.getG1().newRandomElement(), p.getG1().newRandomElement());

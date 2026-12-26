@@ -21,6 +21,8 @@ public final class Curve {
 
     public static synchronized Pairing pairing() {
         if (pairing == null) {
+            // [Technology] JPBC pairing library: bilinear pairing on a type A elliptic curve
+            // [Algorithm P1.2] Domain Setup: one pairing group shared by every domain
             pairing = PairingFactory.getPairing(PairingFactory.getPairingParameters(CURVE_FILE));
         }
         return pairing;
