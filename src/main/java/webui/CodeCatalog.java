@@ -81,7 +81,7 @@ public final class CodeCatalog {
         files("Web server", "/source/java/webui/", "src/main/java/webui/", "DemoServer.java", "Portal.java",
                 "CredentialCatalog.java", "CertificateImage.java", "LoggingLedger.java", "PPSSIScenario.java",
                 "BaseAlgorithms.java", "CodeCatalog.java");
-        files("Web pages", "/webui/", "src/main/resources/webui/", "index.html", "portal.js", "design.js", "code.js",
+        files("Web pages", "/webui/", "src/main/resources/webui/", "index.html", "portal.js", "design.js", "panels.js", "code.js",
                 "wizard.js", "wizard.css");
 
         flow("start", "Overview", "Start the server", "DemoServer.main|Reads the port and the ledger to use",

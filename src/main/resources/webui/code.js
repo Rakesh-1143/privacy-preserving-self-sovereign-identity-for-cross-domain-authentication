@@ -1,5 +1,6 @@
 // PPSSI-CDA source code inside the interface.
-// It is closed until Alt + C is pressed; Alt + C again closes it. While it is on:
+// It is closed until Alt + C is pressed; Alt + C again closes it. Alt + W and Alt + A open the workflow and the
+// algorithms of the page in the same place (panels.js), one at a time. While the code view is on:
 //  - a panel beside the page shows the methods behind each button of that page, in the order they run.
 //    After an action it follows along and lists the transactions that action really wrote.
 //  - "Source code" is a browser for all files, with an index of technologies, techniques and algorithms.
@@ -127,7 +128,7 @@
   // ---------------------------------------------------------------- panel beside a page
 
   const dock = $("#codeDock");
-  const D = { open: false, page: "", flow: "", step: 0, view: null, last: {} };
+  const D = { mode: "", open: false, alg: "", page: "", flow: "", step: 0, view: null, last: {} };
 
   const PHASE_FLOW = (n, name) => ({ id: "phase-" + n, page: "Workflow", title: `Phase ${n}: ${name}`, algorithm: "P" + n });
   const PHASES = ["Setup", "Register", "Trust", "Issue", "Present", "Verify", "Revoke"].map((p, i) => PHASE_FLOW(i + 1, p));
@@ -147,22 +148,32 @@
     }).filter((s) => s.file);
   }
 
-  const hasPanel = () => !["Algorithms", "Source code"].includes(D.page);
+  // the panel a page would only repeat: code sits under each algorithm on the Algorithms page
+  const NO_PANEL = { code: ["Algorithms", "Source code"], workflow: ["Workflow"], algorithms: ["Algorithms"] };
+  const hasPanel = () => D.mode !== "" && !NO_PANEL[D.mode].includes(D.page);
 
   function showDock() {
-    const on = D.open && hasPanel();
+    const on = hasPanel();
     dock.hidden = !on;
     document.body.classList.toggle("dock-open", on);
-    if (on) ready.then(renderDock, codeMissing);
+    dock.classList.toggle("light", on && !D.open);
+    if (on && D.open) ready.then(renderDock, codeMissing);
+    else if (on) renderPanel();
   }
 
-  /** Turns the whole code view on or off, staying where the person was on the page. */
-  function setCode(on) {
+  /** The workflow or the algorithms of the page. */
+  function renderPanel() {
+    dock.innerHTML = window.ppssiPagePanel[D.mode](D.page, D.alg);
+  }
+
+  /** Opens one of "code", "workflow" and "algorithms", or closes them with "", staying where the person was on the page. */
+  function setMode(mode) {
     const y = window.scrollY;
-    D.open = on;
+    const on = mode === "code";
+    Object.assign(D, { mode, open: on, alg: "" });
     document.body.classList.toggle("code-on", on);
     $$("button.tile").forEach((t) => (t.disabled = !on));
-    if (!on && D.page === "Source code") return window.ppssiGo(D.back || $(".page"));
+    if (!on && D.page === "Source code") return window.ppssiGo(D.back || $(".page")); // draws the panel too
     window.ppssiPosition();
     showDock();
     if (on && D.page === "Algorithms") $("#algImpl").scrollIntoView({ block: "start" });
@@ -236,25 +247,32 @@
   dock.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
+    if (b.dataset.panelAlg) {
+      Object.assign(D, { mode: "algorithms", alg: b.dataset.panelAlg });
+      return hasPanel() ? renderPanel() : showDock();
+    }
     if (b.dataset.flow) Object.assign(D, { flow: b.dataset.flow, step: 0, view: null });
     else if (b.dataset.step) Object.assign(D, { step: +b.dataset.step, view: null });
-    else if ("close" in b.dataset) return setCode(false);
+    else if ("close" in b.dataset) return setMode("");
     else if (b.dataset.full) { const [n, l] = b.dataset.full.split(":"); return openFile(n, +l); }
     else return;
     renderDock();
   });
   document.addEventListener("keydown", (e) => {
     // e.code is the key itself, so this also works with a Telugu keyboard layout
-    if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === "KeyC") {
+    const mode = { KeyC: "code", KeyW: "workflow", KeyA: "algorithms" }[e.code];
+    if (mode && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
       e.preventDefault();
-      if (!e.repeat) setCode(!D.open);
+      if (!e.repeat) setMode(D.mode === mode ? "" : mode);
       return;
     }
-    if (e.key === "Escape" && D.open && !e.target.closest("input, select, textarea")) setCode(false);
+    if (e.key === "Escape" && D.mode && !e.target.closest("input, select, textarea")) setMode("");
   });
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-src]");
     if (b) showLine(b.dataset.src);
+    const p = e.target.closest("[data-panel]");
+    if (p) setMode(D.mode === p.dataset.panel ? "" : p.dataset.panel);
   });
 
   // The panel follows the action that was just run.
@@ -279,7 +297,7 @@
   });
   document.addEventListener("ppssi:page", (e) => {
     const page = e.detail.dataset.title;
-    Object.assign(D, { page, flow: "", step: 0, view: null });
+    Object.assign(D, { page, flow: "", step: 0, view: null, alg: "" });
     if (page !== "Source code") D.back = e.detail;
     showDock();
     if (page === "Source code") ready.then(renderSource, codeMissing);

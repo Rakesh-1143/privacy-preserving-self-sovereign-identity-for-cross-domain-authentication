@@ -169,6 +169,13 @@ Credential types (`CredentialCatalog.java`), 19 in all. The value of every field
 | Finance | Bank Account Certificate, Account Balance Certificate, Loan Closure (No Dues) Certificate, Interest Certificate |
 | Government | Citizen Identity Certificate, Income Certificate, Residence Certificate, Birth Certificate |
 
+#### Workflow and algorithms of each page
+
+**Alt + W** opens the workflow of the page beside it: which of the 7 phases happen there, who sends what to whom, and which
+smart contract is used. **Alt + A** opens the algorithms that run from the page, with the steps that run there highlighted.
+Pressing the same keys again (or Esc) closes the panel; only one of Alt + W, Alt + A and Alt + C is open at a time.
+The content is in `panels.js`; set `SHOW_BUTTONS` to `true` there to show buttons for both at the top of every page.
+
 #### Showing the code inside the interface
 
 - The code view is closed when the site opens. **Alt + C** opens it and Alt + C again closes it. (Chrome and Edge on
@@ -252,7 +259,7 @@ src/main/java/PPSSI/
   demo/     PPSSIDemo
 src/main/java/webui/             DemoServer (JDK HTTP server), Portal, CredentialCatalog, CodeCatalog, PPSSIScenario, TryItLab, CertificateImage,
                                  DisIMSScenario (used by compare.html)
-src/main/resources/webui/        index.html, wizard.js, design.js, portal.js, code.js, wizard.css, style.css,
+src/main/resources/webui/        index.html, wizard.js, design.js, portal.js, panels.js, code.js, wizard.css, style.css,
                                  compare.html + app.js (earlier side-by-side page)
 src/test/java/PPSSI/             DisIMSCompatibilityTest, CrossDomainTest
 src/test/java/webui/             PortalTest, CodeCatalogTest, WebDemoTest, CertificatePhotoTest

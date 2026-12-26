@@ -523,6 +523,7 @@
 
   // ------------------------------------------------------------------ wiring
 
+  window.ppssiDesign = { ALGS, BASE, PHASES, tag, stepsHtml }; // for the panel beside a page (panels.js)
   window.ppssiAlgorithmName = (key) => (key[0] === "D" ? BASE : ALGS)[+key.slice(1) - 1].name;
 
   document.addEventListener("click", (e) => {
