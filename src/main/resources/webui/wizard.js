@@ -79,6 +79,10 @@ function buildNav() {
 function position() {
   $("#prev").disabled = state.page === 0;
   $("#next").hidden = state.page === pageCount() - 1;
+  // on the portal pages the numbered steps lead the way, so these two only turn the pages
+  const portal = pages[state.page].dataset.group === "Portals";
+  $("#next").innerHTML = portal ? "Next page &rarr;" : "Next &rarr;";
+  $("#next").className = portal ? "ghost" : "primary";
   $("#crumb").textContent = `${pages[state.page].dataset.group || ""} · ${state.page + 1} of ${pageCount()}`;
 }
 

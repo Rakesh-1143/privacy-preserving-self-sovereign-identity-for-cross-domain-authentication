@@ -42,6 +42,7 @@ public class EthereumLedger implements Ledger {
     private final long chainId;
     private final String didRegistry, trustRegistry, revocationRegistry;
     private final Properties props;
+    private final java.util.Map<String, String> keys = new java.util.HashMap<>(); // address -> private key
 
     public EthereumLedger(String rpcUrl, String didRegistry, String trustRegistry, String revocationRegistry,
             Properties props) throws Exception {
@@ -69,6 +70,21 @@ public class EthereumLedger implements Ledger {
             throw new IllegalArgumentException("no account." + i + ".privateKey in properties: every organisation and wallet needs its own funded account (deploy.js writes 60 on a local Hardhat chain)");
         }
         return new Account(name, Credentials.create(key).getAddress(), key);
+    }
+
+    /** The account with this address, for an organisation or wallet that was saved before a restart. */
+    public Account account(String address, String name) {
+        if (keys.isEmpty()) {
+            for (int i = 0; props.containsKey("account." + i + ".privateKey"); i++) {
+                Account a = account(i, "");
+                keys.put(a.address().toLowerCase(), a.privateKeyHex());
+            }
+        }
+        String key = keys.get(address.toLowerCase());
+        if (key == null) {
+            throw new IllegalStateException("no private key for " + address + " in the properties file");
+        }
+        return new Account(name, address, key);
     }
 
     public String describe() {

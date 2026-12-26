@@ -28,6 +28,9 @@
 
   <main class="pages">
 
+  <!-- the seven steps of one certificate, on top of every portal page (steps.js) -->
+  <nav class="steps-bar" id="stepsBar" aria-label="Steps of one certificate" hidden></nav>
+
   <!-- 1 Overview -->
   <section class="page" data-title="Overview" data-group="Project design" data-icon="grid">
     <div class="hero">
@@ -94,7 +97,7 @@
       <table class="tbl" id="domainTable"></table>
     </div>
     <div class="panel mt">
-      <div class="panel-head"><h3>Registered organisations</h3><span class="row-buttons"><button class="primary small" id="seedBtn">Load sample network</button><button class="ghost small" id="resetAll">Reset network</button></span></div>
+      <div class="panel-head"><h3>Registered organisations</h3><span class="row-buttons"><button class="primary small" id="seedBtn">Load sample network</button><button class="ghost small danger" id="resetAll">Reset network</button></span></div>
       <table class="tbl" id="orgTable"></table>
     </div>
   </section>
@@ -135,6 +138,7 @@
   <section class="page" data-title="Holder wallet" data-group="Portals" data-icon="wallet" hidden>
     <div class="role-bar"><span class="role-tag">Holder wallet</span>
       <label class="acting">Wallet of <select id="wSel"></select></label>
+      <button class="ghost small danger" id="wDelete" hidden>Delete wallet</button>
       <form class="inline-form" id="wForm"><input id="wName" maxlength="80" placeholder="Your name"><button class="ghost small">+ New wallet</button></form>
       <span class="ledger-pill" data-ledger></span></div>
     <div id="wBody"></div>
@@ -173,7 +177,7 @@
 
   <!-- 10 Blockchain -->
   <section class="page" data-title="Blockchain" data-group="Evaluation" data-icon="chain" hidden>
-    <div class="role-bar"><span class="role-tag">Ledger</span><span class="sub">Every smart-contract transaction made by the portals</span><span class="ledger-pill" data-ledger></span></div>
+    <div class="role-bar"><span class="role-tag">Ledger</span><span class="sub">Every smart-contract transaction made by the portals. Nothing here can be deleted: deleting something in a portal adds a transaction.</span><span class="ledger-pill" data-ledger></span></div>
     <div class="panel"><table class="tbl tx" id="txTable"></table></div>
   </section>
 
@@ -183,12 +187,15 @@
   </section>
 
   </main>
+  <dialog class="ask" id="ask"><form method="dialog"><h3 id="askTitle"></h3><p id="askText"></p><p class="sub" id="askLedger"></p>
+    <div class="row-buttons"><button class="ghost" value="">Cancel</button><button class="primary danger" id="askYes" value="yes">Delete</button></div></form></dialog>
   <section class="dock" id="codeDock" aria-label="More about this page" hidden></section>
 </div>
 
 <script src="design.js"></script>
 <script src="panels.js"></script>
 <script src="code.js"></script>
+<script src="steps.js"></script>
 <script src="portal.js"></script>
 <script src="wizard.js"></script>
 </body>

@@ -58,10 +58,39 @@ public class Issuer {
         this.caKey.genKeys(); // DisIMS CKeyGen
     }
 
+    private Issuer(JSONObject o, Account account, Ledger ledger) {
+        this.did = o.getString("did");
+        this.account = account;
+        this.ledger = ledger;
+        this.params = DomainParameters.fromJSON(o.getJSONObject("params"));
+        this.caKey = new CAKey(Curve.pairing(), params.g(), Codec.zr(o.getString("alpha")));
+        o.getJSONArray("openNonces").forEach(n -> openNonces.add((String) n));
+        JSONObject keys = o.getJSONObject("issuedTo");
+        keys.keySet().forEach(id -> issuedTo.put(id, Codec.g1(keys.getString(id)).getImmutable()));
+    }
+
+    /** The issuer as it was saved by {@link #toJSON()}. */
+    public static Issuer fromJSON(JSONObject o, Account account, Ledger ledger) {
+        return new Issuer(o, account, ledger);
+    }
+
+    /** Everything the issuer needs after a restart. It contains the secret key alpha: keep it private. */
+    public synchronized JSONObject toJSON() {
+        JSONObject keys = new JSONObject();
+        issuedTo.forEach((id, pk) -> keys.put(id, Codec.b64(pk)));
+        return new JSONObject().put("did", did).put("params", params.toJSON()).put("alpha", Codec.b64(caKey.getAlpha()))
+                .put("openNonces", new JSONArray(openNonces)).put("issuedTo", keys);
+    }
+
     /** Publish this organisation's DID document (with its CA public key Z). */
     public void register() {
         // [Algorithm P2.3] Issuer Registration: publish Z in the DID document of the issuer
         ledger.registerDID(account, did, DIDDocuments.issuerDocument(did, caKey.getZ()).toString());
+    }
+
+    /** Leave the network: the DID stays on the ledger as deactivated, so nothing it signed is accepted any more. */
+    public void deactivate() {
+        ledger.deactivateDID(account, did);
     }
 
     /** Fresh nonce the holder must sign over when requesting a credential. */
@@ -160,6 +189,16 @@ public class Issuer {
         // [Technique] Revocation: only this credential is cancelled, the holder's others stay valid
         // [Algorithm P7.1] Revocation: the issuer publishes pk_c of the wrong certificate
         ledger.revokeByIssuer(account, did, pkC.toBytes(), reason);
+    }
+
+    /** Drop a request that will not be answered: its nonce cannot be used any more. */
+    public synchronized void cancelRequest(String nonce) {
+        openNonces.remove(nonce);
+    }
+
+    /** Erase the record of an issued credential. What is on the ledger stays there. */
+    public synchronized void forget(String credentialId) {
+        issuedTo.remove(credentialId);
     }
 
     public String did() {

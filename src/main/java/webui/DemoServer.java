@@ -34,6 +34,7 @@ import com.sun.net.httpserver.HttpServer;
  * POST /api/try/revoke, POST /api/try/reset (see {@link TryItLab}).
  * Role portals: POST /api/portal/{action} (see {@link Portal#handle}).
  * Run with a second argument (ppssi-eth.properties) to use the deployed Solidity contracts on Ethereum.
+ * The portals save their data in the folder ppssi-data (see {@link DataStore}); -Dppssi.data=folder changes it.
  * GET /api/code returns the source code shown on the pages (see {@link CodeCatalog}).
  * POST /api/disims/algorithms runs the eight base-paper algorithms once (see {@link BaseAlgorithms}).
  */
@@ -45,18 +46,21 @@ public class DemoServer {
     private final Portal portal;
 
     public DemoServer() {
-        this(null);
+        this(null, null);
     }
 
-    /** @param ethProperties null for the in-memory ledger, or ppssi-eth.properties of a deployed chain */
-    public DemoServer(String ethProperties) {
-        this.portal = new Portal(ethProperties);
+    /**
+     * @param ethProperties null for the in-memory ledger, or ppssi-eth.properties of a deployed chain
+     * @param dataFolder    where the portals keep their data, or null to keep it in memory only
+     */
+    public DemoServer(String ethProperties, Path dataFolder) {
+        this.portal = new Portal(ethProperties, dataFolder);
     }
     private HttpServer server;
 
     public static void main(String[] args) throws Exception {
         int port = args.length > 0 ? Integer.parseInt(args[0]) : 8080;
-        DemoServer s = new DemoServer(args.length > 1 ? args[1] : null);
+        DemoServer s = new DemoServer(args.length > 1 ? args[1] : null, Path.of(System.getProperty("ppssi.data", "ppssi-data")));
         s.start(port);
         System.out.println("PPSSI-CDA demo page: http://localhost:" + s.port() + "/  (press Ctrl+C to stop)");
     }
@@ -75,6 +79,7 @@ public class DemoServer {
 
     public void stop() {
         server.stop(0);
+        portal.close();
     }
 
     private Scenario scenario(String name) {

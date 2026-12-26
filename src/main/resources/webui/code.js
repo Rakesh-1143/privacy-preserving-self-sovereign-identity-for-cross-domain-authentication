@@ -281,6 +281,7 @@
     ready.then(() => {
       let id = a.action;
       if (id === "revoke" && a.body.by === "holder") id = "lost";
+      if (id === "delete-credential" && a.body.by === "holder") id = "delete-own-credential";
       if (id === "photo" && D.page === "Attack tests") id = "forge";
       const flow = C.flows.find((f) => f.id === id);
       if (!flow) return;

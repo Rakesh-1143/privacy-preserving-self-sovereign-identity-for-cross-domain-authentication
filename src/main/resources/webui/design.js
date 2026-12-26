@@ -210,7 +210,7 @@
 
   const PHASES = [
     { n: 1, name: "Setup", who: "Consortium, domain authorities", alg: 1, run: "network",
-      what: ["Consortium admits education, healthcare, finance and government", "Each domain publishes its DisIMS parameters as a DID document"],
+      what: ["Consortium admits education, healthcare, finance and government, and later others such as employment or insurance", "Each domain publishes its DisIMS parameters as a DID document"],
       contracts: ["TrustRegistry", "DIDRegistry"] },
     { n: 2, name: "Register", who: "Issuers, verifiers, authorities", alg: 2, run: "network",
       what: ["Any organisation registers: issuers publish key Z in a DID document", "Its domain authority approves its application (accreditation)", "Verifying organisations register their DIDs"],

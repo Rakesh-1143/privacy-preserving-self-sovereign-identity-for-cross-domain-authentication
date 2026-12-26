@@ -16,6 +16,13 @@ public class CAKey {
         this.g = g;
     }
 
+    // PPSSI-CDA: the key of an issuer that was saved before a restart.
+    public CAKey(Pairing pairing, Element g, Element alpha) {
+        this(pairing, g);
+        this.alpha = alpha.getImmutable();
+        this.Z = pairing.pairing(g, g).powZn(this.alpha).getImmutable();
+    }
+
     public Element getAlpha() {
         return alpha;
     }

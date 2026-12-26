@@ -13,8 +13,16 @@
   const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : "");
 
   let S = null; // last state from the server
-  const sel = { da: "", org: "", w: "", v: "" };
+  const sel = { da: "", org: "", w: "", v: "", ...remembered() }; // who the person acts as, kept when the page is opened again
   const drafts = {}; // claims typed into issue forms, kept across re-renders
+
+  function remembered() {
+    try {
+      return JSON.parse(localStorage.getItem("ppssi-acting-as")) || {};
+    } catch {
+      return {};
+    }
+  }
 
   // ---------------------------------------------------------------- server
 
@@ -51,6 +59,24 @@
     }
     if (okText) toast(okText);
     return r;
+  }
+
+  /** Asks before something is deleted. ledger says what the blockchain keeps. */
+  function ask(title, text, ledger, yes) {
+    const d = $("#ask");
+    $("#askTitle").textContent = title;
+    $("#askText").textContent = text;
+    $("#askLedger").textContent = ledger;
+    $("#askYes").textContent = yes || "Delete";
+    d.returnValue = "";
+    d.showModal();
+    return new Promise((res) => d.addEventListener("close", () => res(d.returnValue === "yes"), { once: true }));
+  }
+
+  /** Several deletions one after the other; stops at the first that fails. */
+  async function each(action, list, okText) {
+    for (const body of list) if (!(await act(action, body)).ok) return;
+    toast(okText);
   }
 
   function toast(text, bad) {
@@ -120,7 +146,10 @@
 
   function render() {
     if (!S) return;
-    $$("[data-ledger]").forEach((e) => (e.innerHTML = `<span class="dot-live"></span>${esc(S.ethereum ? "Ethereum" : "In-memory ledger")} · ${S.txCount} transactions`));
+    $$("[data-ledger]").forEach((e) => (e.innerHTML = `<span class="dot-live"></span>${esc(S.ethereum ? "Ethereum" : "In-memory ledger")} · ${S.txCount} transactions${S.storage && S.storage.saved ? " · saved" : S.storage ? " · not saved" : ""}`));
+    if (S.storage) $$("[data-ledger]").forEach((e) => (e.title = S.storage.saved ? `Saved in ${S.storage.file}` : S.storage.notice));
+    if (S.storage && S.storage.notice && S.storage.notice !== render.notice) toast(S.storage.notice, true);
+    render.notice = S.storage && S.storage.notice;
     renderKpis();
     renderConsortium();
     renderAuthority();
@@ -129,6 +158,8 @@
     renderVerifier();
     renderForge();
     renderTx();
+    localStorage.setItem("ppssi-acting-as", JSON.stringify({ da: sel.da, org: sel.org, w: sel.w, v: sel.v }));
+    window.ppssiSteps.render(S, sel);
   }
 
   function renderKpis() {
@@ -153,7 +184,8 @@
       S.domains.map((d) => `<tr><td><b>${esc(cap(d.id))}</b></td><td class="mono">${esc(d.did)}</td><td class="mono">${esc(short(d.authority))}</td>
         <td>${d.types.map((t) => `<span class="chip seen">${esc(type(t).title)}</span>`).join("") || '<span class="sub">none yet</span>'}</td>
         <td>${d.active ? '<span class="badge ok">ACTIVE</span>' : '<span class="badge bad">SUSPENDED</span>'}</td>
-        <td><button class="ghost small" data-dom="${esc(d.id)}" data-active="${d.active ? "" : "1"}">${d.active ? "Suspend" : "Reactivate"}</button></td></tr>`).join("");
+        <td><button class="ghost small" data-dom="${esc(d.id)}" data-active="${d.active ? "" : "1"}">${d.active ? "Suspend" : "Reactivate"}</button>
+          <button class="ghost small danger" data-del-domain="${esc(d.id)}">Delete</button></td></tr>`).join("");
     $("#orgTable").innerHTML = S.orgs.length
       ? `<tr><th>Organisation</th><th>Domain</th><th>Role</th><th>DID</th><th>Accredited for</th></tr>` +
         S.orgs.map((o) => `<tr><td><b>${esc(o.name)}</b></td><td>${esc(cap(o.domain))}</td><td>${o.role === "issuer" ? "Issuer" : "Verifier"}</td>
@@ -170,10 +202,11 @@
     if (!d) return;
     const apps = S.applications.filter((a) => a.domain === d.id).sort((a, b) => (a.status === "pending" ? -1 : 0) - (b.status === "pending" ? -1 : 0));
     const waiting = apps.filter((a) => a.status === "pending").length;
-    $("#daApps").innerHTML = (waiting > 1 ? `<div class="all-row"><span class="sub">${waiting} waiting</span><button class="primary small" data-approve-all="${esc(d.id)}">Approve all</button></div>` : "") + (apps.length ? `<table class="tbl">${apps.map((a) => `<tr><td><b>${esc(a.orgName)}</b><div class="sub">${esc(type(a.type).title)} · ${time(a.at)}</div></td>
+    const decided = apps.length - waiting;
+    $("#daApps").innerHTML = (decided > 1 ? `<div class="all-row"><span class="sub">${decided} decided</span><button class="ghost small danger" data-del-decided="${esc(d.id)}">Delete decided</button></div>` : "") + (waiting > 1 ? `<div class="all-row"><span class="sub">${waiting} waiting</span><button class="primary small" data-approve-all="${esc(d.id)}">Approve all</button></div>` : "") + (apps.length ? `<table class="tbl">${apps.map((a) => `<tr><td><b>${esc(a.orgName)}</b><div class="sub">${esc(type(a.type).title)} · ${time(a.at)}</div></td>
         <td class="right">${a.status === "pending"
           ? `<button class="primary small" data-decide="${a.id}" data-approve="1">Approve</button> <button class="ghost small" data-decide="${a.id}">Reject</button>`
-          : statusBadge(a.status)}</td></tr>`).join("")}</table>`
+          : statusBadge(a.status)} <button class="ghost small danger" data-del-app="${a.id}">Delete</button></td></tr>`).join("")}</table>`
       : empty(`No applications yet. Organisations of the ${d.id} domain apply from the Organisation page.`));
     const iss = S.orgs.filter((o) => o.domain === d.id && o.role === "issuer");
     $("#daIssuers").innerHTML = iss.length ? `<table class="tbl">${iss.map((o) => `<tr><td><b>${esc(o.name)}</b><div class="mono sub">${esc(o.did)}</div></td>
@@ -202,7 +235,8 @@
       return;
     }
     let html = `<div class="panel id-card"><div class="idc-icon">${o.role === "issuer" ? "&#127891;" : "&#128269;"}</div>
-      <div><h3>${esc(o.name)}</h3><div class="sub">${cap(o.domain)} domain · ${o.role === "issuer" ? "issues credentials" : "verifies credentials"}</div></div>
+      <div><h3>${esc(o.name)}</h3><div class="sub">${cap(o.domain)} domain · ${o.role === "issuer" ? "issues credentials" : "verifies credentials"}</div>
+        <button class="ghost small danger mt-s" data-del-org="${esc(o.id)}">Delete organisation</button></div>
       <dl><dt>DID</dt><dd class="mono">${esc(o.did)}</dd><dt>Account</dt><dd class="mono">${esc(o.address)}</dd></dl></div>`;
     if (o.role === "verifier") {
       html += `<div class="panel mt">${empty("This organisation verifies credentials.")}<div class="center"><button class="primary" data-goto="Verifier" data-v="${esc(o.id)}">Open the Verifier portal</button></div></div>`;
@@ -234,7 +268,7 @@
     const done = S.issued.filter((c) => c.org === o.id);
     html += `<div class="panel mt"><h3>Credentials issued</h3>${done.length ? `<table class="tbl"><tr><th>Holder</th><th>Credential</th><th>Issued</th><th>Expires</th><th>Status</th><th></th></tr>
       ${done.map((c) => `<tr><td><b>${esc(c.walletName)}</b></td><td>${esc(c.title)}<div class="mono sub">${esc(short(c.id, 22))}</div></td><td>${time(c.at)}</td><td>${esc(c.expires)}</td>
-        <td>${statusBadge(c.status)}</td><td class="right">${c.status === "active" ? `<button class="ghost small" data-revoke="${esc(c.id)}" data-by="issuer">Revoke</button>` : ""}</td></tr>`).join("")}</table>`
+        <td>${statusBadge(c.status)}</td><td class="right">${c.status === "active" ? `<button class="ghost small" data-revoke="${esc(c.id)}" data-by="issuer">Revoke</button>` : ""} <button class="ghost small danger" data-del-cred="${esc(c.id)}" data-by="issuer">Delete</button></td></tr>`).join("")}</table>`
       : empty("Nothing issued yet.")}</div>`;
     body.innerHTML = html;
   }
@@ -245,6 +279,7 @@
     fillSelect($("#wSel"), S.wallets.map((w) => [w.id, w.name]), "w", "No wallets yet");
     const w = wallet(sel.w);
     const body = $("#wBody");
+    $("#wDelete").hidden = !w;
     if (!w) {
       body.innerHTML = `<div class="panel">${empty("Create a wallet with your name to start. The wallet makes a secret key that never leaves it.")}</div>`;
       return;
@@ -257,7 +292,8 @@
         <dl>${Object.entries(c.claims).map(([k, v]) => `<dt>${esc(label(k))}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
         <div class="cred-foot"><span class="sub">valid to ${esc(c.expires)}</span>
           <span><button class="ghost small" data-pic="${esc(c.id)}">Download picture</button>
-          ${c.status === "active" ? `<button class="ghost small" data-revoke="${esc(c.id)}" data-by="holder">Report lost</button>` : ""}</span></div></div>`).join("")}</div>`
+          ${c.status === "active" ? `<button class="ghost small" data-revoke="${esc(c.id)}" data-by="holder">Report lost</button>` : ""}
+          <button class="ghost small" data-del-cred="${esc(c.id)}" data-by="holder">Delete</button></span></div></div>`).join("")}</div>`
       : empty("No credentials yet. Request one below.")}</div>`;
     const iss = issuers();
     html += `<div class="two even mt"><div class="panel"><h3>Request a credential</h3>
@@ -266,7 +302,7 @@
         <div class="hint">Your wallet makes a new key for this credential and proves it owns it (Schnorr proof). The organisation never sees your master secret.</div></form>`
       : empty("No issuing organisations are registered yet.")}
       ${S.issueRequests.filter((r) => r.wallet === w.id).length ? `<div class="sec-title">My requests</div><table class="tbl">${S.issueRequests.filter((r) => r.wallet === w.id).map((r) =>
-        `<tr><td>${esc(type(r.type).title)}<div class="sub">${esc(r.orgName)}</div></td><td class="right">${statusBadge(r.status)}</td></tr>`).join("")}</table>` : ""}</div>`;
+        `<tr><td>${esc(type(r.type).title)}<div class="sub">${esc(r.orgName)}</div></td><td class="right">${statusBadge(r.status)} <button class="ghost small danger" data-del-req="${r.id}">Delete</button></td></tr>`).join("")}</table>` : ""}</div>`;
     const open = S.verifyRequests.filter((r) => r.status === "open");
     html += `<div class="panel"><h3>Verification requests</h3>${open.length ? open.map((r) => presentForm(r, w)).join("")
       : empty("No open requests. A verifier creates one on the Verifier page (in real use you scan its QR code).")}
@@ -319,7 +355,8 @@
       body.innerHTML = `<div class="panel">${empty("Register an organisation with the role 'Verifies certificates' on the Organisation page.")}</div>`;
       return;
     }
-    const keepType = $("#vrType")?.value;
+    const keepType = sel.vrType || $("#vrType")?.value;
+    sel.vrType = "";
     let html = `<div class="two even"><div class="panel"><h3>Ask a holder for proof</h3><form id="vrForm">
       <label class="fld">Credential needed<select id="vrType">${typeOptions(S.types)}</select></label>
       <div class="sec-title">Details you need</div><div id="vrFields" class="field-checks"></div>
@@ -329,8 +366,9 @@
       <label class="drop small-drop"><input type="file" id="vFile" accept="image/png" hidden><b>Choose a certificate PNG</b><small>Downloaded from a wallet, or edited on the Attack tests page</small></label>
       <div id="vPhoto"></div></div></div>`;
     const reqs = S.verifyRequests.filter((r) => r.verifier === v.id).slice().reverse();
-    html += `<div class="panel mt"><h3>Requests and results</h3>${reqs.length ? reqs.map((r) => `<div class="vr-item">
-      <div class="if-head"><b>${esc(type(r.type).title)}</b> <span class="sub">· ${r.attributes.map(label).join(", ")} · ${time(r.at)}</span> ${statusBadge(r.status)}</div>
+    html += `<div class="panel mt"><div class="panel-head"><h3>Requests and results</h3>${reqs.length > 1 ? `<button class="ghost small danger" data-del-results="${esc(v.id)}">Delete all</button>` : ""}</div>${reqs.length ? reqs.map((r) => `<div class="vr-item" data-vr="${r.id}">
+      <div class="if-head"><b>${esc(type(r.type).title)}</b> <span class="sub">· ${r.attributes.map(label).join(", ")} · ${time(r.at)}</span> ${statusBadge(r.status)}
+        <button class="ghost small danger push" data-del-vr="${r.id}">Delete</button></div>
       ${r.status === "open" ? `<div class="sub">Waiting for a holder · nonce <span class="mono">${esc(short(r.nonce, 12))}</span> · expires ${time(r.expires)}</div>`
         : `<div class="sub">Answered by ${esc(r.walletName)}</div>${verdictHtml(r.result)}
         ${Object.keys(r.result.disclosed || {}).length ? `<div class="sec-title">${r.result.accepted ? "Received" : "Received, but not accepted"}</div>${Object.entries(r.result.disclosed).map(([k, x]) => `<span class="chip seen">${esc(label(k))}: ${esc(x)}</span>`).join("")}` : ""}
@@ -429,7 +467,13 @@
       ["JNTU Anantapur", "education", "issuer"], ["City Care Hospital", "healthcare", "issuer"],
       ["District Revenue Office", "government", "issuer"], ["Star Bank", "finance", "issuer"],
       ["SBI Loan Desk", "finance", "verifier"], ["Govt Recruitment Board", "government", "verifier"],
+      ["Bluepeak Infotech HR", "employment", "verifier"], ["Lakeview University Admissions", "education", "verifier"],
+      ["SafeHarbour Health Insurance", "insurance", "verifier"], ["State Scholarship Office", "government", "verifier"],
+      ["Visa Application Office", "government", "verifier"], ["GreenNest Home Loans", "finance", "verifier"],
     ];
+    for (const domain of new Set(plan.map((x) => x[1]))) { // employers and insurers are domains of their own
+      if (!S.domains.some((d) => d.id === domain) && !(await act("admit-domain", { domain })).ok) return (b.disabled = false);
+    }
     const ids = {};
     for (const [name, domain, role] of plan) {
       const known = S.orgs.find((o) => o.name === name && o.domain === domain && o.role === role);
@@ -444,11 +488,14 @@
     const mine = Object.values(ids);
     for (const o of issuers().filter((o) => mine.includes(o.id))) await act("apply", { org: o.id, type: "all" });
     for (const a of S.applications.filter((a) => a.status === "pending" && mine.includes(a.org))) await act("decide", { application: a.id, approve: true });
-    // what a bank and a recruitment board would really ask for from the other domains
+    // what the verifiers of each domain would really ask for from the other domains
     const accepts = {
       finance: ["DegreeCredential", "MarksMemoCredential", "BonafideCredential", "CitizenIdCredential", "IncomeCredential", "ResidenceCredential"],
       government: ["DegreeCredential", "ProvisionalCredential", "MarksMemoCredential", "StudyConductCredential", "MedicalFitnessCredential",
-        "DisabilityCredential", "BankAccountCredential"],
+        "DisabilityCredential", "BankAccountCredential", "BonafideCredential", "VaccinationCredential", "BalanceCredential"],
+      employment: ["DegreeCredential", "ProvisionalCredential", "MarksMemoCredential", "StudyConductCredential", "CitizenIdCredential", "MedicalFitnessCredential"],
+      education: ["IncomeCredential", "ResidenceCredential", "CitizenIdCredential", "BirthCredential"],
+      insurance: ["DischargeCredential", "MedicalFitnessCredential", "DisabilityCredential", "BloodGroupCredential", "CitizenIdCredential", "BankAccountCredential"],
     };
     for (const [domain, types] of Object.entries(accepts)) {
       for (const t of types) {
@@ -468,7 +515,15 @@
       e.preventDefault();
       act("admit-domain", { domain: $("#admitName").value }, "Domain admitted").then((r) => r.ok && ($("#admitName").value = ""));
     };
-    $("#resetAll").onclick = () => act("reset", {}, "Network reset");
+    $("#resetAll").onclick = async () => {
+      if (await ask("Reset the whole network?", "Every organisation, wallet, certificate, request and result is deleted, also from the saved file. This cannot be undone.",
+        "The local ledger starts again from zero.", "Reset network")) act("reset", {}, "Network reset");
+    };
+    $("#wDelete").onclick = async () => {
+      const w = wallet(sel.w);
+      if (await ask(`Delete the wallet of ${w.name}?`, `${w.credentials.length} certificate(s) in it and its secret key are erased. This cannot be undone.`,
+        "Active certificates are reported lost on the RevocationRegistry first, so no copy of them is accepted.")) act("delete-wallet", { wallet: w.id }, "Wallet deleted");
+    };
     $("#seedBtn").onclick = seed;
     $("#daSel").onchange = (e) => ((sel.da = e.target.value), render());
     $("#orgSel").onchange = (e) => ((sel.org = e.target.value), render());
@@ -516,6 +571,29 @@
       else if (d.revoke) {
         const r = await act("revoke", { credential: d.revoke, by: d.by }, d.by === "holder" ? "Reported lost on the RevocationRegistry" : "Revoked on the RevocationRegistry");
         return r;
+      } else if (d.delDomain) {
+        if (await ask(`Delete the ${d.delDomain} domain?`, "It disappears from the portals. It must have no organisations.",
+          "On the TrustRegistry it stays as suspended. Admitting the same name later brings it back with its trust rules.")) act("delete-domain", { domain: d.delDomain }, "Domain deleted");
+      } else if (d.delOrg) {
+        const o = org(d.delOrg), n = S.issued.filter((c) => c.org === o.id).length;
+        if (await ask(`Delete ${o.name}?`, `Its keys, applications and requests are erased${n ? `, and the ${n} certificate(s) it issued, also from the holders' wallets` : ""}. This cannot be undone.`,
+          "Its DID stays on the DIDRegistry as deactivated, so nothing it signed is accepted any more.")) act("delete-org", { org: o.id }, "Organisation deleted, DID deactivated");
+      } else if (d.delCred) {
+        const c = S.issued.find((x) => x.id === d.delCred);
+        if (await ask(`Delete this ${c.title}?`, `The certificate of ${c.walletName} from ${c.orgName} is erased from the wallet and from the organisation's list. This cannot be undone.`,
+          c.status === "active" ? "It is cancelled on the RevocationRegistry first, so a downloaded copy is not accepted either." : "Its cancellation stays on the RevocationRegistry."))
+          act("delete-credential", { credential: c.id, by: d.by }, "Certificate deleted");
+      } else if (d.delApp) act("delete-application", { application: +d.delApp }, "Application deleted. The TrustRegistry did not change");
+      else if (d.delReq) act("delete-request", { request: +d.delReq }, "Request deleted");
+      else if (d.delVr) act("delete-verify-request", { request: +d.delVr }, "Deleted");
+      else if (d.delDecided) {
+        const list = S.applications.filter((a) => a.domain === d.delDecided && a.status !== "pending");
+        if (await ask(`Delete ${list.length} decided applications?`, "Only the list is cleared. The organisations stay accredited.", "The TrustRegistry does not change."))
+          each("delete-application", list.map((a) => ({ application: a.id })), "Applications deleted");
+      } else if (d.delResults) {
+        const list = S.verifyRequests.filter((r) => r.verifier === d.delResults);
+        if (await ask(`Delete all ${list.length} requests and results?`, `The details ${org(d.delResults).name} received are erased. This cannot be undone.`, "Nothing about them is on the ledger."))
+          each("delete-verify-request", list.map((r) => ({ request: r.id })), "Requests and results deleted");
       } else if (d.pic) {
         const r = await api("certificate", { credential: d.pic });
         if (!r.ok) return toast(r.error, true);
@@ -588,6 +666,12 @@
       .observe($("#wBody"), { childList: true });
     document.addEventListener("ppssi:page", () => act("state"));
   }
+
+  // the step bar sends the person to a page with the right party and certificate type chosen
+  window.ppssiChoose = (choice) => {
+    Object.assign(sel, choice);
+    render();
+  };
 
   wire();
   act("state");

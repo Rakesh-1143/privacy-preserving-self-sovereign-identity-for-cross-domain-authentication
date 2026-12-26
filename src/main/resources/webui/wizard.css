@@ -687,3 +687,37 @@ body:not(.code-on) .code-only { display: none !important; }
   .acting { flex-wrap: wrap; } .acting select { max-width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+/* ---------- the seven steps on the portal pages ---------- */
+.steps-bar { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 20px; overflow: hidden; }
+.steps-bar ol { list-style: none; margin: 0; padding: 14px 12px 10px; display: grid; grid-template-columns: repeat(7, 1fr); }
+.steps-bar li { position: relative; }
+.steps-bar li + li::before { content: ""; position: absolute; top: 18px; right: calc(50% + 20px); width: calc(100% - 40px); height: 2px; background: var(--line); }
+.steps-bar li.done::before, .steps-bar li.now::before { background: var(--ok); }
+.steps-bar li button { width: 100%; border: 0; background: none; padding: 4px; flex-direction: column; gap: 6px; text-align: center; font-weight: 400; position: relative; }
+.steps-bar .sn { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; background: #f1f5f9; color: var(--muted); }
+.steps-bar .done .sn { background: var(--ok); color: #fff; }
+.steps-bar .now .sn { background: var(--brand); color: #fff; box-shadow: 0 0 0 4px var(--brand-soft); }
+.steps-bar li b { display: block; font-size: 13px; line-height: 1.3; color: var(--ink-2); }
+.steps-bar li.now b { color: var(--brand); }
+.steps-bar li small { font-size: 12px; color: var(--muted); }
+.steps-next { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 18px; background: var(--brand-soft); font-size: 14px; min-height: 52px; }
+.steps-next em { font-style: normal; color: var(--muted); margin-right: 10px; }
+.steps-next button { flex: none; }
+.step-now { scroll-margin: 110px 0 24px; outline: 2px solid var(--brand-2); outline-offset: 2px; }
+@media (max-width: 1100px) { .steps-bar li small { display: none; } .steps-bar li b { font-size: 12px; } }
+.dock-open .steps-bar li small { display: none; }
+.dock-open .steps-bar li b { font-size: 11.5px; }
+
+/* ---------- deleting ---------- */
+button.ghost.danger { color: var(--bad); }
+button.ghost.danger:hover { border-color: var(--bad); background: var(--bad-soft); }
+button.primary.danger { background: var(--bad); border-color: var(--bad); box-shadow: none; }
+button.primary.danger:hover { background: #b91c1c; }
+.push { margin-left: auto; }
+.mt-s { margin-top: 8px; }
+dialog.ask { border: 0; border-radius: var(--radius); padding: 24px; width: min(460px, 90vw); color: var(--ink); box-shadow: 0 24px 64px rgba(15, 23, 42, .3); }
+dialog.ask::backdrop { background: rgba(15, 23, 42, .45); }
+dialog.ask h3 { font-size: 17px; }
+dialog.ask p { margin: 10px 0 0; font-size: 14px; }
+dialog.ask .row-buttons { justify-content: flex-end; margin-top: 20px; }

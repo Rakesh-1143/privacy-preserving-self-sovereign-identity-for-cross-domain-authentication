@@ -64,6 +64,29 @@ public class Verifier {
         this.clock = clock;
     }
 
+    /** The verifier as it was saved by {@link #toJSON()}, with the requests that are still open. */
+    public static Verifier fromJSON(JSONObject o, Account account, Ledger ledger) {
+        DID d = DID.parse(o.getString("did"));
+        Verifier v = new Verifier(d.domain(), d.entity(), account, ledger);
+        JSONObject open = o.getJSONObject("openRequests");
+        open.keySet().forEach(n -> v.openRequests.put(n, open.getJSONObject(n)));
+        return v;
+    }
+
+    public synchronized JSONObject toJSON() {
+        return new JSONObject().put("did", did).put("openRequests", new JSONObject(openRequests));
+    }
+
+    /** Leave the network: the DID stays on the ledger as deactivated. */
+    public void deactivate() {
+        ledger.deactivateDID(account, did);
+    }
+
+    /** Drop an open request: a proof made for it is refused. */
+    public synchronized void cancelRequest(String nonce) {
+        openRequests.remove(nonce);
+    }
+
     public void register() {
         ledger.registerDID(account, did, DIDDocuments.verifierDocument(did).toString());
     }

@@ -18,7 +18,7 @@ import PPSSI.ledger.Ledger;
 public class LoggingLedger implements Ledger {
 
     public record Tx(int n, Instant at, String contract, String function, String from, String args, boolean ok,
-            String error, double ms, String caller, int callerLine) {
+            String error, double ms, String caller, int callerLine, String callerCode) {
     }
 
     private final Ledger inner;
@@ -40,9 +40,36 @@ public class LoggingLedger implements Ledger {
         StackWalker.StackFrame c = caller();
         log.add(new Tx(log.isEmpty() ? 1 : log.get(log.size() - 1).n() + 1, Instant.now(), contract, function,
                 from.name(), args, ok, error, Math.round(ns / 1e4) / 100.0,
-                c == null ? "" : c.getClassName() + "." + c.getMethodName(), c == null ? 0 : c.getLineNumber()));
+                c == null ? "" : c.getClassName() + "." + c.getMethodName(), c == null ? 0 : c.getLineNumber(),
+                c == null ? "" : CodeCatalog.code(file(c.getClassName() + "."), c.getLineNumber())));
         if (log.size() > MAX) {
             log.remove(0);
+        }
+    }
+
+    /** The source file of Class.method. */
+    private static String file(String caller) {
+        String cls = caller.substring(0, caller.lastIndexOf('.'));
+        return cls.substring(cls.lastIndexOf('.') + 1) + ".java";
+    }
+
+    /** The whole log, for the data file. */
+    public synchronized JSONArray export() {
+        JSONArray a = toJSON(MAX);
+        for (int i = 0; i < a.length(); i++) {
+            a.getJSONObject(i).put("callerCode", log.get(log.size() - 1 - i).callerCode());
+        }
+        return a;
+    }
+
+    /** Puts a saved log back. If the project's code changed in between, each link moves to where its line is now. */
+    public synchronized void restore(JSONArray saved) {
+        for (int i = saved.length() - 1; i >= 0; i--) {
+            JSONObject x = saved.getJSONObject(i);
+            String caller = x.getString("caller"), code = x.getString("callerCode");
+            log.add(new Tx(x.getInt("n"), Instant.parse(x.getString("at")), x.getString("contract"), x.getString("function"),
+                    x.getString("from"), x.getString("args"), x.getBoolean("ok"), x.getString("error"), x.getDouble("ms"),
+                    caller, caller.isEmpty() ? 0 : CodeCatalog.find(file(caller), x.getInt("callerLine"), code), code));
         }
     }
 

@@ -1,5 +1,7 @@
 package PPSSI.roles;
 
+import org.json.JSONObject;
+
 import PPSSI.crypto.DomainParameters;
 import PPSSI.did.DID;
 import PPSSI.did.DIDDocuments;
@@ -24,6 +26,23 @@ public class DomainAuthority {
         this.account = account;
         this.ledger = ledger;
         this.params = DomainParameters.setup(); // DisIMS Setup(1^lambda)
+    }
+
+    private DomainAuthority(String domainId, Account account, Ledger ledger, DomainParameters params) {
+        this.domainId = domainId;
+        this.account = account;
+        this.ledger = ledger;
+        this.params = params;
+    }
+
+    /** The authority as it was saved by {@link #toJSON()}. */
+    public static DomainAuthority fromJSON(JSONObject o, Account account, Ledger ledger) {
+        return new DomainAuthority(o.getString("domain"), account, ledger,
+                DomainParameters.fromJSON(o.getJSONObject("params")));
+    }
+
+    public JSONObject toJSON() {
+        return new JSONObject().put("domain", domainId).put("params", params.toJSON());
     }
 
     /** Publish the domain DID document (with the DisIMS public parameters) on the ledger. */

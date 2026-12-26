@@ -48,16 +48,56 @@ public class Holder {
     private final Account account;
     private final Ledger ledger;
     private final DIDResolver resolver;
-    private final byte[] masterSecret = Codec.randomBytes(32);
+    private final byte[] masterSecret;
 
     private final Map<String, Stored> pending = new HashMap<>(); // holderKey -> pending request
     private final List<Stored> wallet = new ArrayList<>();
 
     public Holder(String name, Account account, Ledger ledger) {
+        this(name, account, ledger, Codec.randomBytes(32));
+    }
+
+    private Holder(String name, Account account, Ledger ledger, byte[] masterSecret) {
+        this.masterSecret = masterSecret;
         this.name = name;
         this.account = account;
         this.ledger = ledger;
         this.resolver = new DIDResolver(ledger);
+    }
+
+    /** The wallet as it was saved by {@link #toJSON()}. */
+    public static Holder fromJSON(JSONObject o, Account account, Ledger ledger) {
+        Holder h = new Holder(o.getString("name"), account, ledger, Codec.unb64(o.getString("masterSecret")));
+        JSONObject waiting = o.getJSONObject("pending");
+        waiting.keySet().forEach(pk -> h.pending.put(pk, stored(waiting.getJSONObject(pk))));
+        o.getJSONArray("credentials").forEach(c -> h.wallet.add(stored((JSONObject) c)));
+        return h;
+    }
+
+    private static Stored stored(JSONObject o) {
+        Stored s = new Stored();
+        s.issuerDid = o.getString("issuer");
+        s.credNonce = Codec.unb64(o.getString("nonce"));
+        s.vc = o.optJSONObject("vc");
+        if (s.vc != null) {
+            s.credential = new Credential(Curve.pairing());
+            s.credential.decodeFromJSONString(s.vc.getJSONObject("proof").getString("proofValue"));
+        }
+        return s;
+    }
+
+    private static JSONObject toJSON(Stored s) {
+        return new JSONObject().put("issuer", s.issuerDid).put("nonce", Codec.b64(s.credNonce)).put("vc", s.vc);
+    }
+
+    /** The whole wallet, for the file it is kept in. It contains the master secret: keep it private. */
+    public JSONObject toJSON() {
+        JSONObject waiting = new JSONObject();
+        pending.forEach((pk, s) -> waiting.put(pk, toJSON(s)));
+        JSONArray creds = new JSONArray();
+        wallet.forEach(s -> creds.put(toJSON(s)));
+        return new JSONObject().put("name", name).put("masterSecret", Codec.b64(masterSecret)).put("pending", waiting)
+                .put("credentials", creds);
     }
 
     private Element deriveBeta(String issuerDid, byte[] credNonce) {
@@ -265,6 +305,16 @@ public class Holder {
             }
         }
         throw new IllegalArgumentException("no credential " + credentialId);
+    }
+
+    /** Drop a request that was not answered, with the key made for it. */
+    public void cancelRequest(String holderKey) {
+        pending.remove(holderKey);
+    }
+
+    /** Erase a credential from the wallet. Without its nonce the key cannot be derived again, so it can never be shown. */
+    public void forget(String credentialId) {
+        wallet.removeIf(s -> credentialId.equals(s.vc.getString("id")));
     }
 
     public static String lostMessage(String issuerDid) {

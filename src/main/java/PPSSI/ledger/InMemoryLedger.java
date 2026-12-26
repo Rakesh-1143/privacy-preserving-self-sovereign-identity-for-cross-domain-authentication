@@ -1,12 +1,16 @@
 package PPSSI.ledger;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import PPSSI.crypto.Codec;
 
 /**
  * A local simulation of the three PPSSI-CDA smart contracts. It enforces exactly the
@@ -26,7 +30,50 @@ public class InMemoryLedger implements Ledger {
     private final Set<String> revokedKeys = new HashSet<>();
 
     public InMemoryLedger(Account governance) {
-        this.governance = governance.address();
+        this(governance.address());
+    }
+
+    private InMemoryLedger(String governance) {
+        this.governance = governance;
+    }
+
+    /** The registries as they were saved by {@link #toJSON()}. */
+    public static InMemoryLedger fromJSON(JSONObject o) {
+        InMemoryLedger l = new InMemoryLedger(o.getString("governance"));
+        JSONObject d = o.getJSONObject("dids");
+        d.keySet().forEach(did -> {
+            JSONObject r = d.getJSONObject(did);
+            l.dids.put(did, new DIDRecord(r.getString("document"), r.getString("controller"), r.getBoolean("active")));
+        });
+        JSONObject dom = o.getJSONObject("domains");
+        dom.keySet().forEach(id -> l.domains.put(id, new String[] { dom.getJSONArray(id).getString(0), dom.getJSONArray(id).getString(1) }));
+        JSONObject iss = o.getJSONObject("issuerDomain");
+        iss.keySet().forEach(did -> l.issuerDomain.put(did, iss.getString(did)));
+        o.getJSONArray("accredited").forEach(k -> l.accredited.add((String) k));
+        o.getJSONArray("crossTrust").forEach(k -> l.crossTrust.add((String) k));
+        JSONObject rev = o.getJSONObject("revocations");
+        rev.keySet().forEach(did -> rev.getJSONArray(did).forEach(x -> {
+            JSONObject e = (JSONObject) x;
+            l.append(did, new RevocationEntry(Codec.unb64(e.getString("key")), Codec.unb64(e.getString("proof")),
+                    e.getInt("reason"), e.getString("by")));
+        }));
+        return l;
+    }
+
+    public synchronized JSONObject toJSON() {
+        JSONObject d = new JSONObject(), dom = new JSONObject(), rev = new JSONObject();
+        dids.forEach((did, r) -> d.put(did, new JSONObject().put("document", r.document()).put("controller", r.controller())
+                .put("active", r.active())));
+        domains.forEach((id, v) -> dom.put(id, new JSONArray(v)));
+        revocations.forEach((did, list) -> {
+            JSONArray a = new JSONArray();
+            list.forEach(e -> a.put(new JSONObject().put("key", Codec.b64(e.key())).put("proof", Codec.b64(e.proof()))
+                    .put("reason", e.reason()).put("by", e.by())));
+            rev.put(did, a);
+        });
+        return new JSONObject().put("governance", governance).put("dids", d).put("domains", dom)
+                .put("issuerDomain", new JSONObject(issuerDomain)).put("accredited", new JSONArray(accredited))
+                .put("crossTrust", new JSONArray(crossTrust)).put("revocations", rev);
     }
 
     // [Technique] Ledger simulation: the rules and messages of the Solidity contracts, without a chain
@@ -158,11 +205,13 @@ public class InMemoryLedger implements Ledger {
 
     private void add(Account from, String issuerDid, byte[] key, byte[] proof, int reason) {
         require(key != null && key.length > 0, "RevocationRegistry: empty key");
-        String rk = issuerDid + "|" + Arrays.hashCode(key) + "|" + PPSSI.crypto.Codec.hex(key);
-        require(!revokedKeys.contains(rk), "RevocationRegistry: already revoked");
-        revokedKeys.add(rk);
-        revocations.computeIfAbsent(issuerDid, k -> new ArrayList<>())
-                .add(new RevocationEntry(key.clone(), proof.clone(), reason, from.address()));
+        require(!revokedKeys.contains(issuerDid + "|" + Codec.hex(key)), "RevocationRegistry: already revoked");
+        append(issuerDid, new RevocationEntry(key.clone(), proof.clone(), reason, from.address()));
+    }
+
+    private void append(String issuerDid, RevocationEntry e) {
+        revokedKeys.add(issuerDid + "|" + Codec.hex(e.key()));
+        revocations.computeIfAbsent(issuerDid, k -> new ArrayList<>()).add(e);
     }
 
     @Override

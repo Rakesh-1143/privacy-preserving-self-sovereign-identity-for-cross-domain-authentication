@@ -150,7 +150,7 @@ answer comes only from its 7 checks on the signatures and on what is written in 
 | 1. Overview | | the problem, the proposed system and the six features | |
 | 2. Workflow | | the 7 phases on one diagram of the roles and the 3 smart contracts, **Show the code** for each phase; DisIMS vs PPSSI-CDA table | `design.js` |
 | 3. Algorithms | | the 8 base-paper algorithms (D1-D8) and the 8 PPSSI-CDA algorithms (P1-P8); under each one its real code, with every step linked to its line; **Run all 8** runs D1-D8 live on the original DisIMS classes | `BaseAlgorithms` |
-| 4. Consortium | consortium admin | admits new domains (education, healthcare, finance, government are admitted at start), suspends a domain, sees all organisations; **Load sample network** registers 4 issuers and 2 verifiers through the same actions | `Portal.admitDomain` |
+| 4. Consortium | consortium admin | admits new domains (education, healthcare, finance, government are admitted at start), suspends or deletes a domain, sees all organisations; **Load sample network** registers 4 issuers and 8 verifiers through the same actions, and admits two more domains, employment and insurance, for them | `Portal.admitDomain` |
 | 5. Domain authority | one authority per domain | approves or rejects accreditation applications, withdraws accreditation, chooses which credential types of other domains it accepts | `Portal.decide`, `Portal.setTrust` |
 | 6. Organisation | college, hospital, government office, bank... | registers (new DID + key Z), applies for accreditation, fills in and signs holders' requests, revokes | `Portal.registerOrg`, `Portal.issue` |
 | 7. Holder wallet | a person | requests credentials (fresh key + Schnorr proof), keeps them, downloads the certificate picture, reports a lost one, answers a verifier's request and chooses what to share | `Holder`, `Portal.respond` |
@@ -168,6 +168,39 @@ Credential types (`CredentialCatalog.java`), 19 in all. The value of every field
 | Healthcare | Medical Fitness Certificate, Vaccination Certificate, Blood Group Certificate, Disability Certificate, Discharge Certificate |
 | Finance | Bank Account Certificate, Account Balance Certificate, Loan Closure (No Dues) Certificate, Interest Certificate |
 | Government | Citizen Identity Certificate, Income Certificate, Residence Certificate, Birth Certificate |
+
+#### The seven steps in one line
+
+The portal pages (4 to 8) show the same bar on top: 1 Set up the network, 2 Request a certificate, 3 Issue the certificate,
+4 Ask for proof, 5 Share the proof, 6 See the result, 7 Revoke, if needed. It follows the newest certificate of the chosen
+wallet, says what to do next, and its button opens the right page as the right party; the form to use is outlined.
+The holder and the verifier appear twice because one asks and the other answers, as in DisIMS. The bar only guides (`steps.js`):
+the protocol is unchanged, and every page can still be used in any order.
+
+#### Saved data
+
+The portals save their data after every action in `ppssi-data/portal.json`, in the folder the server is started from, and
+continue with it after a restart (`DataStore.java`, `Portal.snapshot`, `Portal.restore`). `-Dppssi.data=folder` changes the folder.
+On Ethereum the registries stay on the chain and the rest is saved in `portal-ethereum.json`; if the chain itself was restarted,
+the old file is set aside and a new network starts.
+
+**The file contains the secret keys of the demo organisations and wallets in plain text.** Git ignores the folder; do not share it.
+A damaged file is renamed, never overwritten. A second server started in the same folder does not save.
+
+#### Deleting
+
+A blockchain is append-only, so nothing is ever removed from the ledger. Deleting erases the keys and personal details kept
+by the portals, and writes one more transaction where the others must know about it:
+
+| Delete | Erased | Written on the ledger |
+|---|---|---|
+| Certificate (organisation or wallet) | the certificate, in the wallet and in the organisation's list | a revocation, if it was still active |
+| Wallet | its master secret, certificates and requests; verifiers keep the results they received | a lost report for each active certificate |
+| Organisation | its keys, applications, requests and the certificates it issued | its DID is deactivated; the DID is never used again |
+| Domain (only without organisations) | it disappears from the portals | it is suspended; admitting the same name brings it back |
+| Application, certificate request, verification request or result | the entry | nothing |
+
+**Reset network** deletes everything, with the saved file (local ledger only). Every deletion of something important asks first.
 
 #### Workflow and algorithms of each page
 
@@ -195,8 +228,7 @@ Possible verdicts, all derived from the registries and signatures: **VALID**, **
 **REQUEST EXPIRED / REPLAY REJECTED**, **EXPIRED**, **TAMPERED**, **REVOKED**.
 
 What is still simulated: by default the registries are an in-memory ledger with the same rules as the
-Solidity contracts (use the Hardhat option above for real transactions); data is not kept after a
-restart; one server hosts all the portals (in real use each party runs its own); the wallet answers a
+Solidity contracts (use the Hardhat option above for real transactions); one server hosts all the portals (in real use each party runs its own); the wallet answers a
 request on the same site instead of scanning a QR code on a phone.
 
 Screenshots are in `docs/screenshots/` (the code view is in `docs/screenshots/code/`).
@@ -234,7 +266,7 @@ API: `POST /api/try/issue`, `/api/try/verify`, `/api/try/photo` (`{"image":"data
 
 ## Test results (this build)
 
-- Java: 42 tests pass (`mvn test`), including `PortalTest`, which runs the portals end to end
+- Java: 53 tests pass (`mvn test`), including `PortalStorageTest` (restart, deleting, damaged file), `PortalTest`, which runs the portals end to end
   (registration, rejected accreditation, all 19 credential types, wrong values refused, trust rules, revocation by issuer
   and holder, picture check), and `CodeCatalogTest`, which checks the code shown on the site: 4 check the original DisIMS algorithms and the new context
   binding, 20 cover the cross-domain features and attacks, 5 run the 12 scenario steps, the server and
@@ -257,12 +289,12 @@ src/main/java/PPSSI/
   ledger/   Ledger interface, InMemoryLedger (simulation), EthereumLedger (web3j)
   roles/    Consortium, DomainAuthority, Issuer, Holder (wallet), Verifier, VerificationResult
   demo/     PPSSIDemo
-src/main/java/webui/             DemoServer (JDK HTTP server), Portal, CredentialCatalog, CodeCatalog, PPSSIScenario, TryItLab, CertificateImage,
+src/main/java/webui/             DemoServer (JDK HTTP server), Portal, DataStore, CredentialCatalog, CodeCatalog, PPSSIScenario, TryItLab, CertificateImage,
                                  DisIMSScenario (used by compare.html)
-src/main/resources/webui/        index.html, wizard.js, design.js, portal.js, panels.js, code.js, wizard.css, style.css,
+src/main/resources/webui/        index.html, wizard.js, design.js, portal.js, steps.js, panels.js, code.js, wizard.css, style.css,
                                  compare.html + app.js (earlier side-by-side page)
 src/test/java/PPSSI/             DisIMSCompatibilityTest, CrossDomainTest
-src/test/java/webui/             PortalTest, CodeCatalogTest, WebDemoTest, CertificatePhotoTest
+src/test/java/webui/             PortalTest, PortalStorageTest, CodeCatalogTest, WebDemoTest, CertificatePhotoTest
 contracts/contracts/             DIDRegistry.sol, TrustRegistry.sol, RevocationRegistry.sol
 contracts/test/                  Hardhat tests
 contracts/scripts/deploy.js      deploys the registries, writes ppssi-eth.properties
@@ -272,6 +304,7 @@ docs/diagrams/                   architecture and workflow diagrams (PNG and SVG
 
 ## Changes to the original DisIMS classes (all additive)
 
+- `CAKey`: constructor from a saved secret `alpha`.
 - `UKey`: constructor from an existing secret `beta`, and `publicOnly(...)` for the issuer side.
 - `Credential`: `encodeToJSONString()` / `decodeFromJSONString()` so it can travel inside a W3C VC.
 - `CredentialPI`: `show(..., mpkCA, beta, ..., context)` and `check(..., context)`. With

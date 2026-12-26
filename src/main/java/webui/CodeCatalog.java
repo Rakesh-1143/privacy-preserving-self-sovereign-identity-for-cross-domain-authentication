@@ -78,15 +78,19 @@ public final class CodeCatalog {
                 "DisIMSUtiltities.java");
         files("Ledger", "/source/java/PPSSI/ledger/", "src/main/java/PPSSI/ledger/", "Ledger.java", "InMemoryLedger.java",
                 "EthereumLedger.java");
-        files("Web server", "/source/java/webui/", "src/main/java/webui/", "DemoServer.java", "Portal.java",
+        files("Web server", "/source/java/webui/", "src/main/java/webui/", "DemoServer.java", "Portal.java", "DataStore.java",
                 "CredentialCatalog.java", "CertificateImage.java", "LoggingLedger.java", "PPSSIScenario.java",
                 "BaseAlgorithms.java", "CodeCatalog.java");
-        files("Web pages", "/webui/", "src/main/resources/webui/", "index.html", "portal.js", "design.js", "panels.js", "code.js",
+        files("Web pages", "/webui/", "src/main/resources/webui/", "index.html", "portal.js", "steps.js", "design.js", "panels.js", "code.js",
                 "wizard.js", "wizard.css");
 
         flow("start", "Overview", "Start the server", "DemoServer.main|Reads the port and the ledger to use",
                 "DemoServer.start|Opens the REST API and the pages", "DemoServer.api|Sends each request to its portal",
-                "Portal.ensureStarted|Creates the ledger and admits the four domains");
+                "Portal.ensureStarted|Brings back the saved data, or creates the ledger and admits the four domains",
+                "DataStore.load|Reads the data file", "Portal.restore|Rebuilds every role from it");
+        flow("save", "Overview", "Save the data", "Portal.handle|After every action that changes something",
+                "Portal.snapshot|Collects the registries, organisations, wallets and requests",
+                "DataStore.save|Writes them to a file on this computer");
 
         flow("admit-domain", "Consortium", "Admit a domain", "Portal.admitDomain|Checks the name",
                 "DomainParameters.setup|DisIMS Setup for the new domain", "Consortium.admitDomain|Signed by the consortium",
@@ -96,6 +100,10 @@ public final class CodeCatalog {
         flow("domain-active", "Consortium", "Suspend or reactivate", "Portal.setDomainActive|Finds the domain",
                 "Consortium.suspendDomain|Signed by the consortium",
                 "ledger:setDomainActive:TrustRegistry.setDomainActive|Every verifier sees the change at once");
+
+        flow("delete-domain", "Consortium", "Delete a domain", "Portal.deleteDomain|Only when it has no organisations",
+                "Consortium.suspendDomain|Signed by the consortium",
+                "ledger:setDomainActive:TrustRegistry.setDomainActive|The domain stays on the ledger, switched off");
 
         flow("decide", "Domain authority", "Approve an application", "Portal.decide|Finds the application",
                 "DomainAuthority.accredit|Signed by the domain authority",
@@ -107,6 +115,9 @@ public final class CodeCatalog {
         flow("withdraw", "Domain authority", "Withdraw accreditation", "Portal.withdraw|Finds the organisation",
                 "DomainAuthority.withdrawAccreditation|Signed by the domain authority",
                 "ledger:accreditIssuer:TrustRegistry.accreditIssuer|Sets the accreditation to false");
+
+        flow("delete-application", "Domain authority", "Delete an application",
+                "Portal.deleteApplication|Removes it from the list; the ledger does not change");
 
         flow("register", "Organisation", "Register an organisation", "Portal.registerOrg|Checks the name and domain",
                 "Issuer.Issuer|Reads the domain parameters", "CAKey.genKeys|DisIMS CKeyGen", "Issuer.register|Publishes the DID",
@@ -123,6 +134,15 @@ public final class CodeCatalog {
                 "Issuer.revoke|Looks up the credential key",
                 "ledger:revokeByIssuer:RevocationRegistry.revokeByIssuer|Publishes the key");
 
+        flow("delete-credential", "Organisation", "Delete a certificate", "Portal.deleteCredential|Finds the certificate",
+                "Issuer.revoke|Cancels it first, if it is still active",
+                "ledger:revokeByIssuer:RevocationRegistry.revokeByIssuer|The cancellation stays on the ledger",
+                "Portal.eraseCredential|Then erases it from the organisation and the wallet");
+        flow("delete-org", "Organisation", "Delete the organisation", "Portal.deleteOrg|Finds the organisation",
+                "Issuer.deactivate|Signed by the organisation itself",
+                "ledger:deactivateDID:DIDRegistry.deactivate|The DID stays on the ledger, switched off",
+                "Portal.eraseCredential|Erases the certificates it issued");
+
         flow("wallet", "Holder wallet", "Create a wallet", "Portal.createWallet|Opens the wallet",
                 "Holder.Holder|Makes a master secret that stays in the wallet");
         flow("request-credential", "Holder wallet", "Request a credential", "Portal.requestCredential|Checks the type",
@@ -138,6 +158,17 @@ public final class CodeCatalog {
                 "Holder.reportLost|Proves ownership", "SchnorrProof.prove|Schnorr proof",
                 "ledger:reportLost:RevocationRegistry.reportLost|Publishes the key with the proof");
 
+        flow("delete-own-credential", "Holder wallet", "Delete a certificate", "Portal.deleteCredential|Finds the certificate",
+                "Holder.reportLost|Cancels it first, if it is still active, with proof of ownership",
+                "ledger:reportLost:RevocationRegistry.reportLost|The cancellation stays on the ledger",
+                "Portal.eraseCredential|Then erases it everywhere", "Holder.forget|Its key can never be made again");
+        flow("delete-request", "Holder wallet", "Delete a request", "Portal.deleteIssueRequest|Removes it from the list",
+                "Issuer.cancelRequest|The nonce stops working", "Holder.cancelRequest|The key made for it is dropped");
+        flow("delete-wallet", "Holder wallet", "Delete the wallet", "Portal.deleteWallet|Finds the wallet",
+                "Holder.reportLost|Cancels each active certificate",
+                "ledger:reportLost:RevocationRegistry.reportLost|The cancellations stay on the ledger",
+                "Portal.eraseCredential|Erases the certificates, then the wallet with its master secret");
+
         flow("verify-request", "Verifier", "Create a request", "Portal.newVerifyRequest|Reads the details needed",
                 "Verifier.createRequest|Fresh nonce, valid for 5 minutes");
         flow("verify", "Verifier", "Verify a proof", "Verifier.verify|The 7 checks",
@@ -146,6 +177,8 @@ public final class CodeCatalog {
                 "ledger:isTrusted:TrustRegistry.isTrusted|Does this domain trust that one?",
                 "CredentialPI.check|DisIMS Check", "ledger:revocations:RevocationRegistry.revokedAt|Published keys",
                 "Portal.verifyAndExplain|Turns the first failed check into the headline");
+        flow("delete-verify-request", "Verifier", "Delete a request or result",
+                "Portal.deleteVerifyRequest|Removes it from the list", "Verifier.cancelRequest|The nonce stops working");
         flow("photo", "Verifier", "Check a certificate picture", "Portal.photo|Reads the upload",
                 "CertificateImage.extract|Finds the hidden credential", "CertificateImage.render|Draws the original again",
                 "CertificateImage.compare|Compares pixel by pixel", "Holder.present|The wallet proves ownership",
@@ -194,6 +227,29 @@ public final class CodeCatalog {
 
     public static List<SourceFile> all() {
         return List.copyOf(FILES.values());
+    }
+
+    /** One line of a file, without its indentation; empty when there is no such line. */
+    static String code(String file, int line) {
+        SourceFile f = FILES.get(file);
+        String[] lines = f == null ? new String[0] : f.text().split("\n", -1);
+        return line < 1 || line > lines.length ? "" : lines[line - 1].strip();
+    }
+
+    /** Where a line that was recorded earlier is now: the nearest line with the same code, or 0 when it is gone. */
+    static int find(String file, int line, String code) {
+        SourceFile f = FILES.get(file);
+        if (f == null || code.isEmpty()) {
+            return 0;
+        }
+        String[] lines = f.text().split("\n", -1);
+        int best = 0;
+        for (int i = 1; i <= lines.length; i++) {
+            if (lines[i - 1].strip().equals(code) && (best == 0 || Math.abs(i - line) < Math.abs(best - line))) {
+                best = i;
+            }
+        }
+        return best;
     }
 
     /** Finds Class.method in the Java or Solidity file with that name, or null. */
