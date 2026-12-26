@@ -48,7 +48,7 @@ public class PPSSIScenario extends Scenario {
         StepResult s = new StepResult(step, acc ? "ACCEPTED" : "REJECTED", acc == wantAccepted ? "ok" : "weak",
                 summary);
         for (VerificationResult.Step st : r.steps()) {
-            s.check(st.name(), st.ok(), st.detail());
+            s.check(st.name(), st.ok(), st.detail(), st.line());
         }
         return s;
     }
@@ -88,12 +88,13 @@ public class PPSSIScenario extends Scenario {
                 apollo = new Issuer("healthcare", "apollo", Account.simulated("apollo"), ledger);
                 apollo.register();
                 healthcare.accredit(apollo.did(), "MedicalFitnessCredential");
-                fakeUniv = new Issuer("education", "fake-univ", Account.simulated("fake-univ"), ledger);
+                fakeUniv = new Issuer("education", "new-college", Account.simulated("new-college"), ledger);
                 fakeUniv.register(); // registered a DID, never accredited
                 bank = new Verifier("finance", "sbi-bank", Account.simulated("sbi-bank"), ledger);
                 bank.register();
                 bank2 = new Verifier("finance", "hdfc-bank", Account.simulated("hdfc-bank"), ledger);
                 bank2.register();
+                // [Algorithm P3.3] Cross-Domain Trust Rule: finance accepts degrees, it does not accept medical data
                 finance.trust("education", "DegreeCredential");
                 long d = System.nanoTime() - t;
                 return new StepResult(2, "DONE", "info",
@@ -214,8 +215,8 @@ public class PPSSIScenario extends Scenario {
                 t = System.nanoTime();
                 VerificationResult r = present(mallory, bank, "DegreeCredential", "degree");
                 long d = System.nanoTime() - t;
-                return verdict(9, r, false, "A fake university's degree: " + (r.accepted() ? "accepted." : "rejected."))
-                        .line("The fake university has a DID, but its domain authority never accredited it.")
+                return verdict(9, r, false, "A degree from an unaccredited college: " + (r.accepted() ? "accepted." : "rejected."))
+                        .line("The college registered a DID, but the education authority never approved its application.")
                         .time("Show + verify", d);
             }
             case 10: {

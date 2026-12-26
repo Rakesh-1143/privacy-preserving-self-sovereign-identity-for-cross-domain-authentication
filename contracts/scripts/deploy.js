@@ -19,7 +19,7 @@ async function main() {
   const { chainId } = await ethers.provider.getNetwork();
   if (chainId === 31337n) {
     const phrase = "test test test test test test test test test test test junk";
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 60; i++) {
       const w = ethers.HDNodeWallet.fromPhrase(phrase, undefined, `m/44'/60'/0'/0/${i}`);
       accountLines.push(`account.${i}.privateKey=${w.privateKey}`);
     }

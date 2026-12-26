@@ -3,144 +3,200 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PPSSI-CDA vs DisIMS: live demo</title>
-<link rel="stylesheet" href="style.css">
+<title>Privacy-Preserving Self-Sovereign Identity for Cross-Domain Authentication (PPSSI-CDA)</title>
+<link rel="stylesheet" href="wizard.css">
 </head>
 <body>
 
-<header class="top">
-  <div class="logo-slot" id="logoSlot">
-    <img id="logo" alt="College logo">
-    <div class="logo-placeholder" id="logoPlaceholder">College<br>logo</div>
+<aside class="sidebar">
+  <div class="brand">
+    <div class="logo-slot" id="logoSlot"><img id="logo" alt="Logo"><span class="mark">P</span></div>
+    <div><div class="brand-name">PPSSI-CDA</div><div class="brand-sub">Privacy-Preserving Self-Sovereign Identity for Cross-Domain Authentication</div></div>
   </div>
-  <div class="titles">
-    <h1>PPSSI-CDA</h1>
-    <p class="subtitle">Privacy-Preserving Self-Sovereign Identity for Cross-Domain Authentication</p>
-    <p class="tagline">Live demo: the existing work (DisIMS) and the proposed work (PPSSI-CDA) run the same story, side by side. Every result on this page comes from the real Java code.</p>
-  </div>
-</header>
+  <nav class="side-nav" id="stepper" aria-label="Pages"></nav>
+  <div class="side-foot"><span class="dot-live"></span>Connected to live engine</div>
+</aside>
 
-<section class="roles" aria-label="Roles in the story">
-  <div class="role" data-role="college"><span class="icon" data-icon="college"></span><div><b>College</b><small>JNTUA, issues the degree</small></div></div>
-  <div class="arrow">&rarr;</div>
-  <div class="role" data-role="student"><span class="icon" data-icon="student"></span><div><b>Student</b><small>Asha, keeps it in a wallet</small></div></div>
-  <div class="arrow">&rarr;</div>
-  <div class="role" data-role="bank"><span class="icon" data-icon="bank"></span><div><b>Bank</b><small>SBI, checks it (finance domain)</small></div></div>
-</section>
+<div class="main">
+  <header class="topbar">
+    <div><div class="crumb" id="crumb"></div><h1 id="pageTitle"></h1></div>
+    <div class="top-nav">
+      <button id="prev" class="ghost">&larr; Back</button>
+      <button id="next" class="primary">Next &rarr;</button>
+    </div>
+  </header>
 
-<nav class="tabs" aria-label="Demo parts">
-  <button class="tab active" data-tab="steps">Step-by-step comparison</button>
-  <button class="tab" data-tab="try">Try it yourself: issue and check a certificate</button>
-</nav>
+  <main class="pages">
 
-<div id="tab-steps">
-<section class="controls">
-  <div class="disclose">
-    <span class="label">What the bank asks to see:</span>
-    <label><input type="checkbox" value="name"> name</label>
-    <label><input type="checkbox" value="rollNumber"> roll number</label>
-    <label><input type="checkbox" value="degree" checked> degree</label>
-    <label><input type="checkbox" value="cgpa"> CGPA</label>
-    <label><input type="checkbox" value="graduationYear" checked> graduation year</label>
-  </div>
-  <div class="buttons">
-    <button id="btnNext" class="primary">Run next step</button>
-    <button id="btnAll">Run all steps</button>
-    <button id="btnReset" class="ghost">Reset</button>
-  </div>
-</section>
+  <!-- the seven steps of one certificate, on top of every portal page (steps.js) -->
+  <nav class="steps-bar" id="stepsBar" aria-label="Steps of one certificate" hidden></nav>
 
-<section class="systems">
-  <div class="sys-head disims">
-    <h2>Existing work: DisIMS</h2>
-    <p>One identity system for everybody. No DIDs, no trust rules between domains, no revocation in its code, and a proof can be sent again to any verifier.</p>
-    <div class="total" id="totalDisims">Total time: 0 ms</div>
-  </div>
-  <div class="sys-gap"></div>
-  <div class="sys-head ppssi">
-    <h2>Proposed work: PPSSI-CDA</h2>
-    <p>Many domains (education, finance, healthcare). W3C DIDs and Verifiable Credentials, on-chain trust and revocation registries, proofs bound to one bank and one nonce.</p>
-    <div class="total" id="totalPpssi">Total time: 0 ms</div>
-  </div>
-</section>
-
-<main id="flow" class="flow"></main>
-
-<section class="summary">
-  <h2>What the reviewers should notice</h2>
-  <p class="hint">Fills in as the steps run.</p>
-  <table>
-    <thead><tr><th>Property</th><th>DisIMS</th><th>PPSSI-CDA</th></tr></thead>
-    <tbody id="summaryBody"></tbody>
-  </table>
-</section>
-
-</div>
-
-<div id="tab-try" hidden>
-<section class="try-intro">
-  <h2>Try it yourself</h2>
-  <p>Type any student's details. The college signs them as a W3C Verifiable Credential with the real DisIMS algorithm, the student keeps it in a wallet, and SBI bank (finance domain, a different domain from the college) checks it. Then change a value in the certificate and send it again: the bank should reject it.</p>
-</section>
-
-<section class="try-grid">
-  <div class="try-card" id="tryCollege">
-    <div class="try-head"><span class="icon" data-icon="college"></span><div><b>1. College issues</b><small>Education domain</small></div></div>
-    <label class="fld">Issued by
-      <select id="tIssuer">
-        <option value="jntua">JNTUA (accredited university)</option>
-        <option value="fake-univ">Fake University (not accredited)</option>
-      </select>
-    </label>
-    <label class="fld">Student name <input id="tName" maxlength="80" placeholder="e.g. Asha Reddy"></label>
-    <label class="fld">Roll number <input id="tRoll" maxlength="80" placeholder="e.g. 21001A0501"></label>
-    <label class="fld">Degree <input id="tDegree" maxlength="80" placeholder="e.g. B.Tech CSE"></label>
-    <label class="fld">Graduation year <input id="tYear" maxlength="4" inputmode="numeric" placeholder="e.g. 2027"></label>
-    <button id="tIssue" class="primary wide">Sign and issue certificate</button>
-    <div class="try-msg" id="tIssueMsg"></div>
-  </div>
-
-  <div class="try-card" id="tryWallet">
-    <div class="try-head"><span class="icon" data-icon="student"></span><div><b>2. Student's wallet</b><small>The digital certificate (W3C VC)</small></div></div>
-    <div class="empty" id="tWalletEmpty">Issue a certificate first. It will appear here.</div>
-    <div id="tWalletBody" hidden>
-      <div class="issued-line" id="tIssuedLine"></div>
-      <textarea id="tVc" spellcheck="false" aria-label="Certificate (you can edit it)"></textarea>
-      <div class="tamper">
-        <span class="label">Change a value:</span>
-        <select id="tField">
-          <option value="graduationYear">graduation year</option>
-          <option value="degree">degree</option>
-          <option value="name">name</option>
-          <option value="rollNumber">roll number</option>
-        </select>
-        <input id="tNewValue" maxlength="80" placeholder="new value, e.g. 2020">
-        <button id="tApply" class="small">Change it</button>
-        <button id="tRestore" class="small ghost">Restore original</button>
+  <!-- 1 Overview -->
+  <section class="page" data-title="Overview" data-group="Project design" data-icon="grid">
+    <div class="hero">
+      <div>
+        <div class="eyebrow">PPSSI-CDA</div>
+        <h2>Privacy-Preserving Self-Sovereign Identity for Cross-Domain Authentication</h2>
+        <p>One certificate, trusted across every domain. Users share only what is needed.</p>
+        <button class="primary lg" data-go="1">Start &rarr;</button>
       </div>
-      <div class="try-msg" id="tWalletMsg"></div>
+      <div class="hero-flow">
+        <div class="hf"><span class="icon" data-icon="college"></span><b>Issuer</b><small>College · hospital · office</small></div>
+        <div class="hf-line"></div>
+        <div class="hf"><span class="icon" data-icon="student"></span><b>Holder</b><small>Personal wallet</small></div>
+        <div class="hf-line"></div>
+        <div class="hf"><span class="icon" data-icon="bank"></span><b>Verifier</b><small>Any other domain</small></div>
+      </div>
     </div>
-  </div>
+    <div class="es-ps">
+      <div class="panel es"><div class="io-k">Existing system &middot; DisIMS (IEEE TDSC 2026)</div>
+        <ul><li>Self-sovereign identity with anonymous credentials on blockchain</li>
+        <li>Selective disclosure, unlinkable proofs, revocation</li>
+        <li class="lim">Works only inside one system: another organisation cannot check its certificates</li></ul></div>
+      <div class="es-arrow">&rarr;</div>
+      <div class="panel ps"><div class="io-k">Proposed system &middot; PPSSI-CDA</div>
+        <ul><li>Certificates from one domain verified by any other domain</li>
+        <li>W3C DID and Verifiable Credential formats, on-chain trust registry</li>
+        <li>Replay-proof presentations, per-credential keys, smart-contract revocation</li></ul></div>
+    </div>
+    <div class="facts">
+      <div><b data-count="algorithms">16</b><span>algorithms, 8 from the base paper and 8 proposed</span></div>
+      <div><b id="typeCount">19</b><span>certificate types in four domains</span></div>
+      <div><b data-count="contracts">3</b><span>Solidity smart contracts</span></div>
+      <div><b>7</b><span>checks before a certificate is accepted</span></div>
+    </div>
+    <h3 class="block-title">What it does</h3>
+    <div class="tiles">
+      <button class="tile" disabled data-kind="Technique" data-marker="Cross-domain resolution"><span class="ti" data-icon="globe"></span><b>Cross-domain</b><small>A certificate from one organisation is checked by any other</small><span class="see code-only">Show the code</span></button>
+      <button class="tile" disabled data-kind="Technology" data-marker="W3C DID"><span class="ti" data-icon="id"></span><b>W3C DID &amp; VC</b><small>One common format every organisation can read</small><span class="see code-only">Show the code</span></button>
+      <button class="tile" disabled data-kind="Technology" data-marker="Smart contract (Solidity)"><span class="ti" data-icon="link"></span><b>Trust registry</b><small>Who may issue, and which domain trusts which</small><span class="see code-only">Show the code</span></button>
+      <button class="tile" disabled data-kind="Technique" data-marker="Selective disclosure"><span class="ti" data-icon="lock"></span><b>Selective disclosure</b><small>Only the needed details leave the wallet</small><span class="see code-only">Show the code</span></button>
+      <button class="tile" disabled data-kind="Technique" data-marker="Revocation"><span class="ti" data-icon="ban"></span><b>Revocation</b><small>Lost and wrong certificates are cancelled at once</small><span class="see code-only">Show the code</span></button>
+      <button class="tile" disabled data-kind="Technique" data-marker="Tamper detection"><span class="ti" data-icon="image"></span><b>Photo verification</b><small>Finds edits made to a certificate picture</small><span class="see code-only">Show the code</span></button>
+    </div>
+  </section>
 
-  <div class="try-card" id="tryBank">
-    <div class="try-head"><span class="icon" data-icon="bank"></span><div><b>3. Bank verifies</b><small>SBI, finance domain</small></div></div>
-    <div class="share">
-      <span class="label">Share with the bank only:</span>
-      <label><input type="checkbox" value="name"> name</label>
-      <label><input type="checkbox" value="rollNumber"> roll number</label>
-      <label><input type="checkbox" value="degree" checked> degree</label>
-      <label><input type="checkbox" value="graduationYear" checked> graduation year</label>
+  <!-- 2 Workflow -->
+  <section class="page" data-title="Workflow" data-group="Project design" data-icon="flow" hidden>
+    <div id="workflowPage"></div>
+  </section>
+
+  <!-- 3 Algorithms -->
+  <section class="page" data-title="Algorithms" data-group="Project design" data-icon="sigma" hidden>
+    <div id="algorithmsPage"></div>
+  </section>
+
+  <!-- 4 Consortium -->
+  <section class="page" data-title="Consortium" data-group="Portals" data-icon="globe" hidden>
+    <div class="role-bar"><span class="role-tag">Consortium admin</span><span class="sub">Admits domains into the network. Cannot issue or verify.</span>
+      <span class="ledger-pill" data-ledger></span></div>
+    <div class="kpis" id="kpis2"></div>
+    <div class="panel">
+      <div class="panel-head"><h3>Domains</h3>
+        <form class="inline-form" id="admitForm"><input id="admitName" maxlength="40" placeholder="New domain, e.g. transport"><button class="primary small">Admit domain</button></form></div>
+      <table class="tbl" id="domainTable"></table>
     </div>
-    <button id="tVerify" class="primary wide" disabled>Send to bank and verify</button>
-    <div id="tResult"></div>
-  </div>
-</section>
+    <div class="panel mt">
+      <div class="panel-head"><h3>Registered organisations</h3><span class="row-buttons"><button class="primary small" id="seedBtn">Load sample network</button><button class="ghost small danger" id="resetAll">Reset network</button></span></div>
+      <table class="tbl" id="orgTable"></table>
+    </div>
+  </section>
+
+  <!-- 5 Domain authority -->
+  <section class="page" data-title="Domain authority" data-group="Portals" data-icon="shield" hidden>
+    <div class="role-bar"><span class="role-tag">Domain authority</span>
+      <label class="acting">Acting as <select id="daSel"></select></label>
+      <span class="ledger-pill" data-ledger></span></div>
+    <div class="two even">
+      <div class="panel"><h3>Accreditation applications</h3><div id="daApps"></div></div>
+      <div class="panel"><h3>Accredited issuers</h3><div id="daIssuers"></div></div>
+    </div>
+    <div class="panel mt"><div class="panel-head"><h3 id="daTrustTitle">Trust rules</h3><span class="sub">Saved on the TrustRegistry</span></div>
+      <div id="daTrust" class="trust-grid"></div></div>
+  </section>
+
+  <!-- 6 Organisation (issuer) -->
+  <section class="page" data-title="Organisation" data-group="Portals" data-icon="office" hidden>
+    <div class="role-bar"><span class="role-tag">Organisation</span>
+      <label class="acting">Acting as <select id="orgSel"></select></label>
+      <button class="ghost small" id="orgNewBtn">+ Register organisation</button>
+      <span class="ledger-pill" data-ledger></span></div>
+    <div class="panel" id="orgRegister" hidden>
+      <h3>Register an organisation</h3>
+      <form class="reg-form" id="regForm">
+        <label class="fld">Name<input id="regName" maxlength="80" placeholder="e.g. Sri Venkateswara University"></label>
+        <label class="fld">Domain<select id="regDomain"></select></label>
+        <label class="fld">Role<select id="regRole"><option value="issuer">Issues certificates</option><option value="verifier">Verifies certificates</option></select></label>
+        <button class="primary">Create DID and register</button>
+      </form>
+      <div class="msg" id="regMsg"></div>
+    </div>
+    <div id="orgBody"></div>
+  </section>
+
+  <!-- 7 Wallet -->
+  <section class="page" data-title="Holder wallet" data-group="Portals" data-icon="wallet" hidden>
+    <div class="role-bar"><span class="role-tag">Holder wallet</span>
+      <label class="acting">Wallet of <select id="wSel"></select></label>
+      <button class="ghost small danger" id="wDelete" hidden>Delete wallet</button>
+      <form class="inline-form" id="wForm"><input id="wName" maxlength="80" placeholder="Your name"><button class="ghost small">+ New wallet</button></form>
+      <span class="ledger-pill" data-ledger></span></div>
+    <div id="wBody"></div>
+  </section>
+
+  <!-- 8 Verifier -->
+  <section class="page" data-title="Verifier" data-group="Portals" data-icon="search" hidden>
+    <div class="role-bar"><span class="role-tag">Verifier</span>
+      <label class="acting">Acting as <select id="vSel"></select></label>
+      <span class="ledger-pill" data-ledger></span></div>
+    <div id="vBody"></div>
+  </section>
+
+  <!-- 9 Attack tests -->
+  <section class="page" data-title="Attack tests" data-group="Evaluation" data-icon="ban" hidden>
+    <div class="toolbar"><span class="sub">Automated test suite on its own test network: privacy, attacks and revocation</span><button class="primary" data-run="12">Run all tests</button></div>
+    <div class="test-groups four">
+      <div><h4>Setup</h4><div class="step-cards" data-steps="1,2"></div></div>
+      <div><h4>Privacy</h4><div class="step-cards" data-steps="3,4,5,6"></div></div>
+      <div><h4>Attacks</h4><div class="step-cards" data-steps="7,8,9"></div></div>
+      <div><h4>Revocation</h4><div class="step-cards" data-steps="10,11,12"></div></div>
+    </div>
+    <div class="panel mt">
+      <div class="panel-head"><h3>Forgery attempt on a certificate picture</h3><span class="sub">What a holder could do with an image editor</span></div>
+      <div class="forge-row">
+        <label class="fld">Certificate<select id="fCert"></select></label>
+        <label class="fld">Field<select id="fField"></select></label>
+        <label class="fld">New value<input id="fValue" maxlength="40" placeholder="e.g. PhD"></label>
+        <label class="fld">Send to<select id="fVerifier"></select></label>
+        <button class="primary" id="fGo">Edit and send</button>
+      </div>
+      <canvas id="forgeCanvas" width="1200" height="850" hidden></canvas>
+      <div id="fResult"></div>
+    </div>
+  </section>
+
+  <!-- 10 Blockchain -->
+  <section class="page" data-title="Blockchain" data-group="Evaluation" data-icon="chain" hidden>
+    <div class="role-bar"><span class="role-tag">Ledger</span><span class="sub">Every smart-contract transaction made by the portals. Nothing here can be deleted: deleting something in a portal adds a transaction.</span><span class="ledger-pill" data-ledger></span></div>
+    <div class="panel"><table class="tbl tx" id="txTable"></table></div>
+  </section>
+
+  <!-- 11 Source code -->
+  <section class="page wide" data-title="Source code" data-group="Evaluation" data-icon="code" data-code-page hidden>
+    <div id="sourcePage"></div>
+  </section>
+
+  </main>
+  <dialog class="ask" id="ask"><form method="dialog"><h3 id="askTitle"></h3><p id="askText"></p><p class="sub" id="askLedger"></p>
+    <div class="row-buttons"><button class="ghost" value="">Cancel</button><button class="primary danger" id="askYes" value="yes">Delete</button></div></form></dialog>
+  <section class="dock" id="codeDock" aria-label="More about this page" hidden></section>
 </div>
 
-<footer>
-  DisIMS: Li et al., IEEE TDSC 2026 (original algorithms, unchanged). PPSSI-CDA runs on an in-memory ledger that enforces the same rules as its Solidity contracts. Student data is made up.
-</footer>
-
-<script src="app.js"></script>
+<script src="design.js"></script>
+<script src="panels.js"></script>
+<script src="code.js"></script>
+<script src="steps.js"></script>
+<script src="portal.js"></script>
+<script src="wizard.js"></script>
 </body>
 </html>

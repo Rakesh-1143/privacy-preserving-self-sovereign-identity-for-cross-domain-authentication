@@ -20,6 +20,7 @@ public final class Codec {
 
     public static byte[] sha256(byte[]... parts) {
         try {
+            // [Technology] SHA-256: one hash function for keys, challenges and attributes
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             for (byte[] p : parts) {
                 md.update(p);

@@ -7,6 +7,7 @@ pragma solidity ^0.8.20;
 ///         types one domain agrees to accept from another domain. This is the
 ///         "method to verify certificates between organisations".
 contract TrustRegistry {
+    // [Technology] Smart contract (Solidity): accreditation and cross-domain trust rules
     address public governance; // the consortium that admits domains
 
     struct Domain {
@@ -30,6 +31,7 @@ contract TrustRegistry {
         _;
     }
 
+    // [Technique] Access control: only the authority of a domain can write that domain's rules
     modifier onlyAuthority(string calldata domainId) {
         Domain storage d = domains[keccak256(bytes(domainId))];
         require(d.exists && d.authority == msg.sender, "TrustRegistry: not domain authority");
@@ -100,6 +102,7 @@ contract TrustRegistry {
         view
         returns (bool)
     {
+        // [Algorithm P3.2] Cross-Domain Trust Rule: both domains active, and the same domain or a trust rule exists
         Domain storage v = domains[keccak256(bytes(verifierDomain))];
         Domain storage s = domains[keccak256(bytes(issuerDomain))];
         if (!(v.exists && v.active && s.exists && s.active)) return false;

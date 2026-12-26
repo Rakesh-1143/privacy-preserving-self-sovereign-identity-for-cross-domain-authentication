@@ -27,6 +27,8 @@ module.exports = {
     settings: { optimizer: { enabled: true, runs: 200 } },
   },
   networks: {
+    // 60 funded test accounts: the web portals give every organisation and wallet its own account
+    hardhat: { accounts: { count: 60 } },
     localhost: { url: "http://127.0.0.1:8545" },
   },
 };

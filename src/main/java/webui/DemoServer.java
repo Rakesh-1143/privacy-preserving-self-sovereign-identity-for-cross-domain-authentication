@@ -30,23 +30,43 @@ import com.sun.net.httpserver.HttpServer;
  *
  * API (JSON): POST /api/{disims|ppssi}/step/{n} with {"disclose":["degree",...]},
  * POST /api/{disims|ppssi}/reset, POST /api/reset, GET /api/state.
- * "Try it yourself": POST /api/try/issue, POST /api/try/verify, POST /api/try/reset (see {@link TryItLab}).
+ * "Try it yourself": POST /api/try/issue, POST /api/try/verify, POST /api/try/photo (certificate picture check),
+ * POST /api/try/revoke, POST /api/try/reset (see {@link TryItLab}).
+ * Role portals: POST /api/portal/{action} (see {@link Portal#handle}).
+ * Run with a second argument (ppssi-eth.properties) to use the deployed Solidity contracts on Ethereum.
+ * The portals save their data in the folder ppssi-data (see {@link DataStore}); -Dppssi.data=folder changes it.
+ * GET /api/code returns the source code shown on the pages (see {@link CodeCatalog}).
+ * POST /api/disims/algorithms runs the eight base-paper algorithms once (see {@link BaseAlgorithms}).
  */
 public class DemoServer {
 
     private final DisIMSScenario disims = new DisIMSScenario();
     private final PPSSIScenario ppssi = new PPSSIScenario();
     private final TryItLab lab = new TryItLab();
+    private final Portal portal;
+
+    public DemoServer() {
+        this(null, null);
+    }
+
+    /**
+     * @param ethProperties null for the in-memory ledger, or ppssi-eth.properties of a deployed chain
+     * @param dataFolder    where the portals keep their data, or null to keep it in memory only
+     */
+    public DemoServer(String ethProperties, Path dataFolder) {
+        this.portal = new Portal(ethProperties, dataFolder);
+    }
     private HttpServer server;
 
     public static void main(String[] args) throws Exception {
         int port = args.length > 0 ? Integer.parseInt(args[0]) : 8080;
-        DemoServer s = new DemoServer();
+        DemoServer s = new DemoServer(args.length > 1 ? args[1] : null, Path.of(System.getProperty("ppssi.data", "ppssi-data")));
         s.start(port);
         System.out.println("PPSSI-CDA demo page: http://localhost:" + s.port() + "/  (press Ctrl+C to stop)");
     }
 
     public void start(int port) throws IOException {
+        // [Technology] REST API (JDK HTTP server): the portals talk to the protocol through JSON over HTTP
         server = HttpServer.create(new InetSocketAddress("localhost", port), 0);
         server.createContext("/api/", this::api);
         server.createContext("/", this::files);
@@ -59,6 +79,7 @@ public class DemoServer {
 
     public void stop() {
         server.stop(0);
+        portal.close();
     }
 
     private Scenario scenario(String name) {
@@ -77,6 +98,8 @@ public class DemoServer {
             if (p.length == 3 && p[2].equals("state")) {
                 out = new JSONObject().put("disims", disims.nextStep()).put("ppssi", ppssi.nextStep())
                         .put("steps", Scenario.STEPS);
+            } else if (p.length == 3 && p[2].equals("code")) {
+                out = CodeCatalog.toJSON();
             } else if (!"POST".equals(ex.getRequestMethod())) {
                 code = 405;
                 out = new JSONObject().put("ok", false).put("error", "use POST");
@@ -86,12 +109,19 @@ public class DemoServer {
                 out = switch (p[3]) {
                     case "issue" -> lab.issue(in);
                     case "verify" -> lab.verify(in);
+                    case "photo" -> lab.verifyPhoto(in);
+                    case "revoke" -> lab.revoke(in);
                     case "reset" -> {
                         lab.reset();
                         yield new JSONObject().put("ok", true);
                     }
                     default -> throw new NoSuchElementException();
                 };
+            } else if (p.length == 4 && p[2].equals("portal")) {
+                String body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                out = portal.handle(p[3], body.isBlank() ? new JSONObject() : new JSONObject(body));
+            } else if (p.length == 4 && p[2].equals("disims") && p[3].equals("algorithms")) {
+                out = BaseAlgorithms.runAll();
             } else if (p.length == 3 && p[2].equals("reset")) {
                 disims.reset();
                 ppssi.reset();
@@ -116,6 +146,9 @@ public class DemoServer {
         } catch (NoSuchElementException e) {
             code = 404;
             out = new JSONObject().put("ok", false).put("error", "not found");
+        } catch (PPSSI.ledger.LedgerException e) {
+            code = 409;
+            out = new JSONObject().put("ok", false).put("error", "Smart contract refused: " + e.getMessage());
         } catch (IllegalStateException e) {
             code = 409;
             out = new JSONObject().put("ok", false).put("error", e.getMessage());

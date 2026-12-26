@@ -12,6 +12,7 @@ import "./DIDRegistry.sol";
 ///         e(pk_UA, g) == e(pk_c, W) for each published key (DisIMS Revoke).
 ///         Non-revoked credentials stay unlinkable because their pk_c is never published.
 contract RevocationRegistry {
+    // [Technology] Smart contract (Solidity): cancels wrong or lost certificates at once
     uint8 public constant ISSUER_REVOKED = 1;   // wrong / invalid certificate, revoked by the issuer
     uint8 public constant HOLDER_LOST = 2;      // lost certificate or leaked key, reported by the holder
     uint8 public constant KEY_COMPROMISED = 3;  // issuer-reported key compromise
@@ -37,6 +38,7 @@ contract RevocationRegistry {
 
     /// @notice Issuer revokes one of the credentials it issued (wrong certificate, compromise...).
     function revokeByIssuer(string calldata issuerDid, bytes calldata key, uint8 reason) external {
+        // [Algorithm P7.2] Revocation: only the controller of the issuer DID can revoke
         require(didRegistry.controllerOf(issuerDid) == msg.sender, "RevocationRegistry: not issuer controller");
         require(reason == ISSUER_REVOKED || reason == KEY_COMPROMISED, "RevocationRegistry: bad reason");
         _add(issuerDid, key, "", reason);

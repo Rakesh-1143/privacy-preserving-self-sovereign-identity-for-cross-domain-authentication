@@ -9,7 +9,13 @@ import java.util.Map;
 /** Outcome of a cross-domain verification, step by step, for logging and the demo. */
 public class VerificationResult {
 
-    public record Step(String name, boolean ok, String detail) {
+    /** @param line line of {@link Verifier} that decided this step, so the web page can show that code */
+    public record Step(String name, boolean ok, String detail, int line) {
+    }
+
+    private static int callerLine() {
+        return StackWalker.getInstance().walk(s -> s.filter(f -> f.getClassName().equals(Verifier.class.getName()))
+                .findFirst().map(StackWalker.StackFrame::getLineNumber).orElse(0));
     }
 
     private final List<Step> steps = new ArrayList<>();
@@ -19,11 +25,11 @@ public class VerificationResult {
     private String pseudonym;
 
     void pass(String name, String detail) {
-        steps.add(new Step(name, true, detail));
+        steps.add(new Step(name, true, detail, callerLine()));
     }
 
     VerificationResult fail(String name, String detail) {
-        steps.add(new Step(name, false, detail));
+        steps.add(new Step(name, false, detail, callerLine()));
         return this;
     }
 

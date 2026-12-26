@@ -7,7 +7,7 @@ organisation in one domain (for example a university) be verified and trusted by
 another domain (for example a bank), while the user still reveals only what is needed.
 
 The original DisIMS code is kept as it was (package `DisIMS`, `Fabric-Java`, `DisIMS.sol`); every
-change to it is an additive overload, so its own demo and experiments behave exactly as before.
+change to it is an additive overload or a comment, so its own demo and experiments behave exactly as before.
 The proposed work lives in the new package `src/main/java/PPSSI` and the new `contracts/` folder.
 
 ## How the proposed system maps to the code
@@ -121,10 +121,10 @@ Every DID registration, accreditation, trust rule and revocation is then a real 
 every lookup is a contract call through web3j (`PPSSI/ledger/EthereumLedger.java`). The local
 accounts written to `ppssi-eth.properties` are Hardhat's public test accounts. To use Sepolia, like
 the DisIMS experiment, add a `sepolia` network to `hardhat.config.js`, deploy there, and put your own
-funded account keys in the properties file as `account.0.privateKey` ... `account.9.privateKey`
+funded account keys in the properties file as `account.0.privateKey`, `account.1.privateKey` and so on (the web portals use one account per organisation and wallet)
 (keep that file out of Git; it is already in `.gitignore`).
 
-### 5. Web page for the review: DisIMS and PPSSI-CDA side by side
+### 5. Web interface (role portals)
 
 ```bash
 mvn -U compile exec:java -Dexec.mainClass=webui.DemoServer
@@ -132,51 +132,147 @@ mvn -U compile exec:java -Dexec.mainClass=webui.DemoServer
 
 Then open http://localhost:8080 in a browser (to use another port: `-Dexec.args=9090`). Stop it with Ctrl+C.
 
-The page tells the same story on both sides in 12 numbered steps: JNTUA (college) issues a degree to
-the student, and SBI bank (finance domain) checks it. Each step runs the real Java code when you press
-its button: the left card calls the original DisIMS algorithms (Setup, CKeyGen, UKeyGen, Issue,
-UserVerify, Show, Check, MintVerify), the right card calls the PPSSI-CDA roles. Every card shows the
-answer the code gave (TRUE / FALSE / ACCEPTED / REJECTED), what the bank sees and what stays hidden,
-each verification check, and how many milliseconds each operation took. A table at the bottom fills in
-as you go and lists where DisIMS falls short (cross-domain checks, replay, fake issuers, revocation).
+To run the portals on the real smart contracts, start a local chain and deploy as in step 4, then:
 
-- Tick the boxes at the top to choose which attributes the bank asks for (step 4 uses them).
-- **Run next step** runs one row on both sides, **Run all steps** plays the whole story, **Reset** starts again.
+```bash
+mvn -q compile exec:java -Dexec.mainClass=webui.DemoServer -Dexec.args="8080 ppssi-eth.properties"
+```
+
+Every organisation and wallet then gets its own funded Hardhat account (60 are written by `deploy.js`),
+and every registration, accreditation, trust rule and revocation is an Ethereum transaction.
+
+The site works like the real system: **each party has its own portal, and no outcome is preset.**
+Any organisation of any domain can register, apply and issue its own credential types; the verifier's
+answer comes only from its 7 checks on the signatures and on what is written in the registries.
+
+| Page | Who uses it | What they do | Code |
+|---|---|---|---|
+| 1. Overview | | the problem, the proposed system and the six features | |
+| 2. Workflow | | the 7 phases on one diagram of the roles and the 3 smart contracts, **Show the code** for each phase; DisIMS vs PPSSI-CDA table | `design.js` |
+| 3. Algorithms | | the 8 base-paper algorithms (D1-D8) and the 8 PPSSI-CDA algorithms (P1-P8); under each one its real code, with every step linked to its line; **Run all 8** runs D1-D8 live on the original DisIMS classes | `BaseAlgorithms` |
+| 4. Consortium | consortium admin | admits new domains (education, healthcare, finance, government are admitted at start), suspends or deletes a domain, sees all organisations; **Load sample network** registers 4 issuers and 8 verifiers through the same actions, and admits two more domains, employment and insurance, for them | `Portal.admitDomain` |
+| 5. Domain authority | one authority per domain | approves or rejects accreditation applications, withdraws accreditation, chooses which credential types of other domains it accepts | `Portal.decide`, `Portal.setTrust` |
+| 6. Organisation | college, hospital, government office, bank... | registers (new DID + key Z), applies for accreditation, fills in and signs holders' requests, revokes | `Portal.registerOrg`, `Portal.issue` |
+| 7. Holder wallet | a person | requests credentials (fresh key + Schnorr proof), keeps them, downloads the certificate picture, reports a lost one, answers a verifier's request and chooses what to share | `Holder`, `Portal.respond` |
+| 8. Verifier | any organisation of any domain | asks for a credential type and only the details it needs (fresh nonce); sees the verdict and every check; checks an uploaded certificate picture | `Verifier.verify`, `Portal.photo` |
+| 9. Attack tests | | the automated test suite (privacy, replay, altered degree, unaccredited issuer, revocation) and a forgery tool that edits a certificate picture and sends it to a verifier | `PPSSIScenario` |
+| 10. Blockchain | | every smart-contract transaction the portals made: contract, function, sender, the line of code that sent it, arguments, result | `LoggingLedger` |
+| 11. Source code (Alt + C) | | all the code of the project: files, search, and an index of every technology, technique and algorithm | `CodeCatalog`, `code.js` |
+
+Credential types (`CredentialCatalog.java`), 19 in all. The value of every field is checked before signing
+(for example, a CGPA above 10 or a date in the future is refused):
+
+| Domain | Certificates |
+|---|---|
+| Education | Degree Certificate, Provisional Certificate, Consolidated Marks Memo, Bonafide Certificate, Study and Conduct Certificate, Transfer Certificate |
+| Healthcare | Medical Fitness Certificate, Vaccination Certificate, Blood Group Certificate, Disability Certificate, Discharge Certificate |
+| Finance | Bank Account Certificate, Account Balance Certificate, Loan Closure (No Dues) Certificate, Interest Certificate |
+| Government | Citizen Identity Certificate, Income Certificate, Residence Certificate, Birth Certificate |
+
+#### The seven steps in one line
+
+The portal pages (4 to 8) show the same bar on top: 1 Set up the network, 2 Request a certificate, 3 Issue the certificate,
+4 Ask for proof, 5 Share the proof, 6 See the result, 7 Revoke, if needed. It follows the newest certificate of the chosen
+wallet, says what to do next, and its button opens the right page as the right party; the form to use is outlined.
+The holder and the verifier appear twice because one asks and the other answers, as in DisIMS. The bar only guides (`steps.js`):
+the protocol is unchanged, and every page can still be used in any order.
+
+#### Saved data
+
+The portals save their data after every action in `ppssi-data/portal.json`, in the folder the server is started from, and
+continue with it after a restart (`DataStore.java`, `Portal.snapshot`, `Portal.restore`). `-Dppssi.data=folder` changes the folder.
+On Ethereum the registries stay on the chain and the rest is saved in `portal-ethereum.json`; if the chain itself was restarted,
+the old file is set aside and a new network starts.
+
+**The file contains the secret keys of the demo organisations and wallets in plain text.** Git ignores the folder; do not share it.
+A damaged file is renamed, never overwritten. A second server started in the same folder does not save.
+
+#### Deleting
+
+A blockchain is append-only, so nothing is ever removed from the ledger. Deleting erases the keys and personal details kept
+by the portals, and writes one more transaction where the others must know about it:
+
+| Delete | Erased | Written on the ledger |
+|---|---|---|
+| Certificate (organisation or wallet) | the certificate, in the wallet and in the organisation's list | a revocation, if it was still active |
+| Wallet | its master secret, certificates and requests; verifiers keep the results they received | a lost report for each active certificate |
+| Organisation | its keys, applications, requests and the certificates it issued | its DID is deactivated; the DID is never used again |
+| Domain (only without organisations) | it disappears from the portals | it is suspended; admitting the same name brings it back |
+| Application, certificate request, verification request or result | the entry | nothing |
+
+**Reset network** deletes everything, with the saved file (local ledger only). Every deletion of something important asks first.
+
+#### Workflow and algorithms of each page
+
+**Alt + W** opens the workflow of the page beside it: which of the 7 phases happen there, who sends what to whom, and which
+smart contract is used. **Alt + A** opens the algorithms that run from the page, with the steps that run there highlighted.
+Pressing the same keys again (or Esc) closes the panel; only one of Alt + W, Alt + A and Alt + C is open at a time.
+The content is in `panels.js`; set `SHOW_BUTTONS` to `true` there to show buttons for both at the top of every page.
+
+#### Showing the code inside the interface
+
+- The code view is closed when the site opens. **Alt + C** opens it and Alt + C again closes it. (Chrome and Edge on
+  Windows do not use this shortcut.)
+- While it is on, a panel beside the page lists the methods behind each button of that page, in the order they run.
+  When a button is pressed, the panel moves to its code and shows the time taken and the transactions written, each
+  linked to the line that sent it. The Source code page (11) appears in the menu, and the links below appear too.
+- **Verifier checks:** each of the 7 checks links to the line of `Verifier.java` that decided it. The line number is
+  recorded while the check runs, so it is always the line that really ran.
+- **Highlighted comments:** the important lines are marked in the code itself, underlined and in three colours on the site:
+  `// [Technology] ...` (teal), `// [Technique] ...` (amber) and `// [Algorithm P6.4] ...` (violet, algorithm P6 step 4).
+- The code shown is packed from `src/main/java` and `contracts/contracts` when the project is compiled, so it is the same
+  code that is running. It is read-only. API: `GET /api/code`.
+
+Possible verdicts, all derived from the registries and signatures: **VALID**, **UNKNOWN ISSUER**,
+**ISSUER NOT ACCREDITED**, **DOMAIN NOT TRUSTED**, **WRONG CERTIFICATE**, **MISSING DETAILS**,
+**REQUEST EXPIRED / REPLAY REJECTED**, **EXPIRED**, **TAMPERED**, **REVOKED**.
+
+What is still simulated: by default the registries are an in-memory ledger with the same rules as the
+Solidity contracts (use the Hardhat option above for real transactions); one server hosts all the portals (in real use each party runs its own); the wallet answers a
+request on the same site instead of scanning a QR code on a phone.
+
+Screenshots are in `docs/screenshots/` (the code view is in `docs/screenshots/code/`).
+
+#### How the certificate photo check works
+
+When the college issues a degree, `CertificateImage` draws the certificate (a 1600 x 1132 PNG in landscape or portrait, with a layout for each of the 19 types in `CertificateDesign`) and hides the
+complete signed W3C Verifiable Credential in the lowest bit of each colour of the **security strip** at the
+bottom (compressed, with a CRC). When a picture is uploaded, the bank:
+
+1. reads the hidden credential from the strip. None found (any other picture, a JPEG or screenshot copy,
+   a painted-over strip) means **FAKE**;
+2. lets the student's wallet present it and runs the real PPSSI-CDA verifier: DisIMS Check of the
+   college's signature, accreditation and cross-domain trust (**UNTRUSTED ISSUER** for the fake university),
+   and the revocation registry (**REVOKED**);
+3. draws the certificate again from the signed values and compares it with the upload pixel by pixel.
+   Any name, roll number, degree or year painted over in an image editor gives **TAMPERED**, and the changed
+   area is boxed in red with the field's name.
+
+Page 9 has a forgery tool that paints a new value over one field of the picture, like editing it
+in Paint, so the TAMPERED case can be shown without another program. Limit: the check works on the PNG
+file as issued (or edited); a camera photo of a printed certificate loses the hidden data and is reported as FAKE.
+
+API: `POST /api/try/issue`, `/api/try/verify`, `/api/try/photo` (`{"image":"data:image/png;base64,..."}`),
+`/api/try/revoke` (`{"credentialId":...,"by":"issuer"|"holder"}`), `/api/try/reset`; the scenario steps are
+`POST /api/ppssi/step/{n}`.
+
 - **College logo:** put your logo as `logo.png` (or `logo.jpg` / `logo.svg`) next to `pom.xml` and reload the page.
-  Until then the header shows a dashed placeholder.
-- The page uses plain HTML, CSS and JavaScript (`src/main/resources/webui/`) served by the JDK's built-in
-  HTTP server (`src/main/java/webui/`), so it needs no extra libraries, no internet and no Node.js.
+- The page uses plain HTML, CSS and JavaScript (`src/main/resources/webui/index.html`, `wizard.js`, `wizard.css`)
+  served by the JDK's built-in HTTP server, so it needs no extra libraries, no internet and no Node.js.
 - PPSSI-CDA runs on the in-memory ledger here, which enforces the same rules as the smart contracts.
   To show the real Ethereum transactions, use the console demo in section 4.
-- `docs/web-demo-snapshot.html` is a saved copy of the page after "Run all steps"; it opens in any browser
-  without the server (its buttons do nothing).
-- `mvn test` includes `WebDemoTest`, which runs all 12 steps of both sides and checks every answer.
-
-#### "Try it yourself" tab
-
-The second tab at the top of the page lets you issue and check a certificate yourself:
-
-1. **College:** type a student's name, roll number, degree and graduation year, choose the issuer
-   (JNTUA, accredited, or Fake University, not accredited) and press **Sign and issue certificate**.
-   The issuer runs DisIMS Issue and the signed W3C Verifiable Credential appears in the student's wallet
-   (the wallet runs DisIMS UserVerify).
-2. **Wallet:** change any value in the credential (for example the graduation year), or press
-   **Restore original**.
-3. **Bank:** tick which fields to share and press **Send to bank and verify**. The wallet makes a real
-   selective-disclosure presentation for SBI bank, the edits are written into it, and the PPSSI-CDA
-   cross-domain verifier decides: **VALID** (green), **TAMPERED** (red, DisIMS Check fails) or
-   **UNTRUSTED ISSUER** (red, the fake university is not accredited). An edited field that is not shared
-   never reaches the bank, so tick it to see the change caught.
-
-Code: `src/main/java/webui/TryItLab.java` (API: `POST /api/try/issue`, `POST /api/try/verify`, `POST /api/try/reset`).
-
+- The earlier side-by-side comparison page (DisIMS next to PPSSI-CDA) is still available at
+  http://localhost:8080/compare.html, but it is not linked from the new interface.
 
 ## Test results (this build)
 
-- Java: 29 tests pass (`mvn test`): 4 check the original DisIMS algorithms and the new context
-  binding, 20 cover the cross-domain features and attacks, 4 run the web page's 12 steps on both
-  sides, its server and the "Try it yourself" issue / verify / tamper / fake-issuer cases, plus the
-  original placeholder test.
+- Java: 56 tests pass (`mvn test`), including `PortalStorageTest` (restart, deleting, damaged file), `PortalTest`, which runs the portals end to end
+  (registration, rejected accreditation, all 19 credential types, wrong values refused, trust rules, revocation by issuer
+  and holder, picture check), and `CodeCatalogTest`, which checks the code shown on the site: 4 check the original DisIMS algorithms and the new context
+  binding, 20 cover the cross-domain features and attacks, 5 run the 12 scenario steps, the server and
+  the issue / verify / tamper / fake-issuer cases, 6 cover the certificate photo check (genuine, edited,
+  unsigned, JPEG copy, fake university, issuer revocation, holder "lost" report), plus the original
+  placeholder test.
 - Solidity: 10 tests pass (`npx hardhat test`).
 - The 13-step demo passes both on the in-memory ledger and on a local Hardhat chain with the real
   contracts. Typical timings here: Show about 120 ms, full cross-domain verification about 90 ms
@@ -193,10 +289,13 @@ src/main/java/PPSSI/
   ledger/   Ledger interface, InMemoryLedger (simulation), EthereumLedger (web3j)
   roles/    Consortium, DomainAuthority, Issuer, Holder (wallet), Verifier, VerificationResult
   demo/     PPSSIDemo
-src/main/java/webui/             DemoServer (JDK HTTP server), DisIMSScenario, PPSSIScenario, TryItLab
-src/main/resources/webui/        index.html, style.css, app.js (the review web page)
+src/main/java/webui/             DemoServer (JDK HTTP server), Portal, DataStore, CredentialCatalog, CodeCatalog, PPSSIScenario, TryItLab,
+                                 CertificateImage, CertificateDesign, CertificateArt, QrCode,
+                                 DisIMSScenario (used by compare.html)
+src/main/resources/webui/        index.html, wizard.js, design.js, portal.js, steps.js, panels.js, code.js, wizard.css, style.css,
+                                 compare.html + app.js (earlier side-by-side page)
 src/test/java/PPSSI/             DisIMSCompatibilityTest, CrossDomainTest
-src/test/java/webui/             WebDemoTest
+src/test/java/webui/             PortalTest, PortalStorageTest, CodeCatalogTest, WebDemoTest, CertificatePhotoTest
 contracts/contracts/             DIDRegistry.sol, TrustRegistry.sol, RevocationRegistry.sol
 contracts/test/                  Hardhat tests
 contracts/scripts/deploy.js      deploys the registries, writes ppssi-eth.properties
@@ -206,6 +305,7 @@ docs/diagrams/                   architecture and workflow diagrams (PNG and SVG
 
 ## Changes to the original DisIMS classes (all additive)
 
+- `CAKey`: constructor from a saved secret `alpha`.
 - `UKey`: constructor from an existing secret `beta`, and `publicOnly(...)` for the issuer side.
 - `Credential`: `encodeToJSONString()` / `decodeFromJSONString()` so it can travel inside a W3C VC.
 - `CredentialPI`: `show(..., mpkCA, beta, ..., context)` and `check(..., context)`. With

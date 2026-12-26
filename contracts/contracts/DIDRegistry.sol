@@ -16,12 +16,14 @@ contract DIDRegistry {
         bool active;
     }
 
+    // [Technology] Smart contract (Solidity): W3C DID documents on Ethereum, readable by every domain
     mapping(bytes32 => Record) private records;
 
     event DIDRegistered(bytes32 indexed didHash, string did, address indexed controller);
     event DIDUpdated(bytes32 indexed didHash, string did, bytes32 docHash);
     event DIDDeactivated(bytes32 indexed didHash, string did);
 
+    // [Technique] Access control: only the account that registered a DID can change it
     modifier onlyController(string calldata did) {
         require(records[keccak256(bytes(did))].controller == msg.sender, "DIDRegistry: not controller");
         _;
