@@ -34,7 +34,7 @@ public final class SchnorrProof {
 
     public boolean verify(Element g, Element pk, String message) {
         Element c = challenge(g, pk, R, message);
-        // [Technique] Zero-knowledge proof: accept only when g^z = R * pk^c
+        // [Technique] Zero-knowledge proof: accept only when the answer matches the public key, g^z = R * pk^c
         return g.powZn(z).isEqual(R.mul(pk.powZn(c)));
     }
 

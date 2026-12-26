@@ -62,7 +62,7 @@ public class Holder {
 
     private Element deriveBeta(String issuerDid, byte[] credNonce) {
         // [Technique] Key derivation: a separate key per credential, from one master secret in the wallet
-        // [Algorithm P4.2] Credential Issuance: beta_c = H(master secret, issuer DID, credential nonce)
+        // [Algorithm P4.2] Credential Issuance: make a new secret key for this credential only, beta_c = H(master secret, issuer DID, credential nonce)
         return Codec.hashToZr(Curve.pairing(), Codec.utf8("ppssi-cda/holder-key/v1"), masterSecret,
                 Codec.utf8(issuerDid), credNonce);
     }

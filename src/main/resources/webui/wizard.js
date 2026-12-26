@@ -62,10 +62,13 @@ async function post(path, body) {
 
 const pages = $$(".page");
 
+/** The Source code page counts only while the code view is on (see code.js). */
+const pageCount = () => pages.length - (document.body.classList.contains("code-on") ? 0 : pages.filter((p) => "codePage" in p.dataset).length);
+
 function buildNav() {
   $("#stepper").innerHTML = pages.map((p, i) =>
     (i === 0 || pages[i - 1].dataset.group !== p.dataset.group ? `<div class="nav-group">${esc(p.dataset.group || "")}</div>` : "") +
-    `<button class="nav-item" data-page="${i}"><span class="ni">${ICONS[p.dataset.icon] || ""}</span>
+    `<button class="nav-item${"codePage" in p.dataset ? " code-only" : ""}" data-page="${i}"><span class="ni">${ICONS[p.dataset.icon] || ""}</span>
       <span>${esc(p.dataset.title)}</span><span class="nn">${i + 1}</span></button>`).join("");
   $("#stepper").addEventListener("click", (e) => {
     const b = e.target.closest(".nav-item");
@@ -73,19 +76,24 @@ function buildNav() {
   });
 }
 
+function position() {
+  $("#prev").disabled = state.page === 0;
+  $("#next").hidden = state.page === pageCount() - 1;
+  $("#crumb").textContent = `${pages[state.page].dataset.group || ""} · ${state.page + 1} of ${pageCount()}`;
+}
+
 function go(i) {
-  state.page = Math.max(0, Math.min(pages.length - 1, i));
+  state.page = Math.max(0, Math.min(pageCount() - 1, i));
   pages.forEach((p, k) => (p.hidden = k !== state.page));
   $$(".nav-item").forEach((d, k) => d.classList.toggle("active", k === state.page));
-  $("#prev").disabled = state.page === 0;
-  $("#next").hidden = state.page === pages.length - 1;
-  $("#crumb").textContent = `${pages[state.page].dataset.group || ""} · ${state.page + 1} of ${pages.length}`;
+  position();
   $("#pageTitle").textContent = pages[state.page].dataset.title;
   window.scrollTo({ top: 0 });
   history.replaceState(null, "", `#${state.page + 1}`);
   document.dispatchEvent(new CustomEvent("ppssi:page", { detail: pages[state.page] }));
 }
 
+window.ppssiPosition = position;
 window.ppssiGo = (el) => go(pages.indexOf(el));
 window.ppssiGoId = (id) => go(pages.indexOf(document.getElementById(id)));
 
@@ -105,7 +113,7 @@ function stepCard(n) {
 function checksHtml(checks) {
   return `<ul class="checks">${checks.map((c) => `<li><span class="${c.ok ? "ok" : "bad"}">${c.ok ? "&#10003;" : "&#10007;"}</span>
     <span><span class="name">${esc(c.name)}</span> <span class="d">${esc(c.detail)}</span>
-    ${c.line ? `<button class="src" data-src="Verifier.java:${c.line}" title="Show the line that decided this">Verifier.java:${c.line}</button>` : ""}</span></li>`).join("")}</ul>`;
+    ${c.line ? `<button class="src code-only" data-src="Verifier.java:${c.line}" title="Show the line that decided this">Verifier.java:${c.line}</button>` : ""}</span></li>`).join("")}</ul>`;
 }
 window.ppssiChecks = checksHtml;
 

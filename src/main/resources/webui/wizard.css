@@ -514,7 +514,8 @@ button.tile { font-weight: 400; text-align: left; align-items: start; grid-templ
 button.tile .ti { grid-row: 1 / 4; }
 button.tile b { font-weight: 700; font-size: 15px; }
 button.tile .see { font-size: 12.5px; font-weight: 600; color: var(--brand); margin-top: 6px; }
-button.tile:hover { border-color: var(--brand-2); }
+button.tile:disabled { opacity: 1; cursor: default; color: inherit; }
+button.tile:enabled:hover { border-color: var(--brand-2); }
 button.tile:hover .see { text-decoration: underline; }
 .all-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 :focus-visible { outline: 2px solid var(--brand-2); outline-offset: 2px; }
@@ -525,9 +526,8 @@ button.tile:hover .see { text-decoration: underline; }
   --technology: #5eead4; --technique: #fcd34d; --algorithm: #a5b4fc;
   --code-font: "Cascadia Code", "JetBrains Mono", Consolas, ui-monospace, SFMono-Regular, Menlo, monospace;
 }
-.code-btn { background: var(--side); border-color: var(--side); color: #fff; }
-.code-btn:hover { background: var(--side-2); }
-.code-btn .ci { width: 16px; height: 16px; display: inline-flex; }
+/* nothing about the code is on screen until the code view is on */
+body:not(.code-on) .code-only { display: none !important; }
 .src { padding: 1px 7px; font: 600 11.5px/1.6 var(--code-font); border-radius: 6px; background: var(--brand-soft); border-color: #c7d2fe; color: #3730a3; white-space: nowrap; }
 .src:hover { background: #e0e7ff; }
 .listing { overflow: auto; position: relative; background: var(--code-bg); color: var(--code-ink); font: 13px/1.65 var(--code-font); padding: 10px 0; tab-size: 4; }
@@ -548,6 +548,8 @@ button.tile:hover .see { text-decoration: underline; }
 .ln.on-technology.focus { background: rgba(94, 234, 212, .26); } .ln.on-technique.focus { background: rgba(252, 211, 77, .24); } .ln.on-algorithm.focus { background: rgba(129, 140, 248, .42); }
 .mk { color: #e8eefb; }
 .mk > i { opacity: .5; }
+.mk u { text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+.mk.technology u { text-decoration-color: var(--technology); } .mk.technique u { text-decoration-color: var(--technique); } .mk.algorithm u { text-decoration-color: var(--algorithm); }
 .mk b { font-weight: 700; color: #0b1222; border-radius: 4px; padding: 1px 6px; }
 .mk.technology b { background: var(--technology); } .mk.technique b { background: var(--technique); } .mk.algorithm b { background: var(--algorithm); }
 .mk.technology strong { color: var(--technology); } .mk.technique strong { color: var(--technique); } .mk.algorithm strong { color: #c3ccff; }
@@ -560,15 +562,23 @@ button.tile:hover .see { text-decoration: underline; }
 .dock-flows button[aria-selected="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
 .code-missing { padding: 24px; color: var(--muted); }
 
-/* ---------- source code: panel under a page ---------- */
-.dock { position: fixed; left: 248px; right: 0; bottom: 0; height: 47vh; z-index: 20; background: var(--code-bg); color: var(--code-ink); display: flex; flex-direction: column; box-shadow: 0 -12px 32px rgba(15, 23, 42, .28); }
-.dock-open .pages { padding-bottom: calc(47vh + 32px); }
-.dock-open #toast { bottom: calc(47vh + 20px); }
+/* ---------- source code: panel beside a page ---------- */
+.dock { --dock-w: clamp(520px, 44vw, 860px); position: fixed; top: 0; right: 0; bottom: 0; width: var(--dock-w); z-index: 20; background: var(--code-bg); color: var(--code-ink); display: flex; flex-direction: column; box-shadow: -12px 0 32px rgba(15, 23, 42, .2); }
+.dock[hidden] { display: none; }
+.dock-open .main { margin-right: clamp(520px, 44vw, 860px); }
+.dock-open .pages, .dock-open .topbar { padding-inline: 20px; }
+.dock-open .panel { overflow-x: auto; }
+/* the page is about half as wide now, so side-by-side cards stack */
+.dock-open :is(.two, .hero, .test-groups, .domains, .es-ps, .wf-grid, .forge-row) { grid-template-columns: 1fr; }
+.dock-open .es-arrow { transform: rotate(90deg); }
+.dock-open :is(.facts, .tiles, .kpis) { grid-template-columns: 1fr 1fr; }
+.dock-open .role-bar { flex-wrap: wrap; }
+.dock-open #toast { left: calc(124px + (100vw - clamp(520px, 44vw, 860px)) / 2); max-width: 40vw; }
 .dock-head { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--code-line); background: var(--side); }
 .dock-x { background: none; border: 0; color: #cbd5e1; font-size: 22px; line-height: 1; padding: 8px 16px; }
 .dock-x:hover { color: #fff; }
-.dock-body { display: grid; grid-template-columns: 320px minmax(0, 1fr); flex: 1; min-height: 0; }
-.dock-side { overflow-y: auto; border-right: 1px solid var(--code-line); background: var(--code-2); }
+.dock-body { display: grid; grid-template-rows: minmax(0, 36%) minmax(0, 1fr); flex: 1; min-height: 0; }
+.dock-side { overflow-y: auto; border-bottom: 1px solid var(--code-line); background: var(--code-2); }
 .dock-run { padding: 12px 16px; font-size: 12.5px; color: var(--code-dim); border-bottom: 1px solid var(--code-line); }
 .dock-run .good { color: #6ee7b7; } .dock-run .bad { color: #fca5a5; }
 .txl { display: block; padding: 2px 0; margin-top: 2px; border: 0; background: none; color: #a5b4fc; font: 500 12px/1.5 var(--code-font); text-align: left; }
@@ -626,8 +636,8 @@ button.tile:hover .see { text-decoration: underline; }
 @media (max-width: 1360px) { .ide { grid-template-columns: 280px minmax(0, 1fr); } .ide-outline { display: none; } }
 @media (max-width: 1100px) {
   .facts { grid-template-columns: 1fr 1fr; } .facts > div + div { border-left: 0; }
-  .dock { left: 0; height: 60vh; } .dock-body { grid-template-columns: 1fr; overflow-y: auto; } .dock-side { max-height: 200px; }
-  .dock-open .pages { padding-bottom: calc(60vh + 24px); }
+  .dock { width: 100%; top: 45vh; } .dock-open .main { margin-right: 0; }
+  .dock-open .pages { padding-bottom: 58vh; } .dock-open #toast { left: 50%; }
   .topbar { flex-wrap: wrap; padding: 14px 16px; } .pages { padding-inline: 16px; }
   .ide { grid-template-columns: 1fr; height: auto; } .ide-list { max-height: 300px; } .ide-main .listing { max-height: 70vh; }
   .panel { overflow-x: auto; }

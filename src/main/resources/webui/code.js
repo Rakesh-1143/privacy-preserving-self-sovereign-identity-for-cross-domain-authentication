@@ -1,5 +1,6 @@
 // PPSSI-CDA source code inside the interface.
-//  - "View code" opens a panel under any page: the methods behind each button, in the order they run.
+// It is closed until Alt + C is pressed; Alt + C again closes it. While it is on:
+//  - a panel beside the page shows the methods behind each button of that page, in the order they run.
 //    After an action it follows along and lists the transactions that action really wrote.
 //  - "Source code" is a browser for all files, with an index of technologies, techniques and algorithms.
 // The text comes from /api/code, which reads the files packed next to the running classes.
@@ -83,7 +84,7 @@
     for (const m of file.markers) {
       const raw = file.text.split("\n")[m.line - 1];
       const pad = raw.match(/^\s*/)[0];
-      out[m.line - 1] = `${pad}<span class="mk ${m.kind.toLowerCase()}"><i>//</i> <b>${esc(m.kind)}${m.ids.length ? " " + m.ids.join(" ") : ""}</b> <strong>${esc(m.name)}:</strong> ${esc(m.text)}</span>`;
+      out[m.line - 1] = `${pad}<span class="mk ${m.kind.toLowerCase()}"><i>//</i> <b>${esc(m.kind)}${m.ids.length ? " " + m.ids.join(" ") : ""}</b> <strong>${esc(m.name)}:</strong> <u>${esc(m.text)}</u></span>`;
     }
     if (out[out.length - 1] === "") out.pop();
     cache.set(file.name, out);
@@ -113,7 +114,7 @@
     const row = $(`.ln[data-line="${line}"]`, box);
     const view = $(".listing", box);
     if (!row || !view) return;
-    view.scrollTo({ top: row.offsetTop - view.offsetTop - view.clientHeight / 3, behavior: smooth ? "smooth" : "auto" });
+    view.scrollTo({ top: row.offsetTop - view.clientHeight / 3, behavior: smooth ? "smooth" : "auto" });
   }
 
   const KIND_LABEL = { Technology: "Technologies", Technique: "Techniques", Algorithm: "Algorithms" };
@@ -123,7 +124,7 @@
     if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => {});
   }
 
-  // ---------------------------------------------------------------- "View code" panel
+  // ---------------------------------------------------------------- panel beside a page
 
   const dock = $("#codeDock");
   const D = { open: false, page: "", flow: "", step: 0, view: null, last: {} };
@@ -146,14 +147,26 @@
     }).filter((s) => s.file);
   }
 
-  function openDock(on) {
-    D.open = on;
-    document.body.classList.toggle("dock-open", on);
+  const hasPanel = () => !["Algorithms", "Source code"].includes(D.page);
+
+  function showDock() {
+    const on = D.open && hasPanel();
     dock.hidden = !on;
-    $("#viewCode").setAttribute("aria-expanded", on);
-    $("#viewCode").lastChild.textContent = on ? " Hide code" : " View code";
-    try { localStorage.setItem("ppssi-code", on ? "1" : ""); } catch (e) { /* private window */ }
+    document.body.classList.toggle("dock-open", on);
     if (on) ready.then(renderDock, codeMissing);
+  }
+
+  /** Turns the whole code view on or off, staying where the person was on the page. */
+  function setCode(on) {
+    const y = window.scrollY;
+    D.open = on;
+    document.body.classList.toggle("code-on", on);
+    $$("button.tile").forEach((t) => (t.disabled = !on));
+    if (!on && D.page === "Source code") return window.ppssiGo(D.back || $(".page"));
+    window.ppssiPosition();
+    showDock();
+    if (on && D.page === "Algorithms") $("#algImpl").scrollIntoView({ block: "start" });
+    else window.scrollTo(0, y);
   }
 
   function codeMissing() {
@@ -212,8 +225,7 @@
         const flow = flowsOf(D.page).find((f) => has(f) >= 0);
         if (flow) Object.assign(D, { flow: flow.id, step: has(flow) });
         D.view = { file, symbol, focus: +line };
-        if (D.open) renderDock();
-        else openDock(true);
+        renderDock();
       } else {
         openFile(name, +line);
       }
@@ -226,14 +238,19 @@
     if (!b) return;
     if (b.dataset.flow) Object.assign(D, { flow: b.dataset.flow, step: 0, view: null });
     else if (b.dataset.step) Object.assign(D, { step: +b.dataset.step, view: null });
-    else if ("close" in b.dataset) return openDock(false);
+    else if ("close" in b.dataset) return setCode(false);
     else if (b.dataset.full) { const [n, l] = b.dataset.full.split(":"); return openFile(n, +l); }
     else return;
     renderDock();
   });
-  $("#viewCode").onclick = () => openDock(!D.open);
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && D.open && !e.target.closest("input, select, textarea")) openDock(false);
+    // e.code is the key itself, so this also works with a Telugu keyboard layout
+    if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === "KeyC") {
+      e.preventDefault();
+      if (!e.repeat) setCode(!D.open);
+      return;
+    }
+    if (e.key === "Escape" && D.open && !e.target.closest("input, select, textarea")) setCode(false);
   });
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-src]");
@@ -263,11 +280,8 @@
   document.addEventListener("ppssi:page", (e) => {
     const page = e.detail.dataset.title;
     Object.assign(D, { page, flow: "", step: 0, view: null });
-    const hasFlows = !["Algorithms", "Source code"].includes(page);
-    $("#viewCode").hidden = !hasFlows;
-    dock.hidden = !(D.open && hasFlows);
-    document.body.classList.toggle("dock-open", D.open && hasFlows);
-    if (D.open && hasFlows) ready.then(renderDock, codeMissing);
+    if (page !== "Source code") D.back = e.detail;
+    showDock();
     if (page === "Source code") ready.then(renderSource, codeMissing);
   });
   document.addEventListener("ppssi:phase", (e) => {
@@ -277,8 +291,7 @@
   });
   document.addEventListener("ppssi:showphase", (e) => {
     Object.assign(D, { flow: "phase-" + e.detail, step: 0, view: null });
-    if (D.open) ready.then(renderDock, codeMissing);
-    else openDock(true);
+    ready.then(renderDock, codeMissing);
   });
 
   // ---------------------------------------------------------------- "Source code" page
@@ -410,7 +423,7 @@
       const li = stepEls[s.n - 1];
       if (!li) return;
       const b = document.createElement("button");
-      b.className = "src";
+      b.className = "src code-only";
       b.textContent = `${s.file.name}:${s.line}`;
       b.title = "Show this step in the code";
       b.onclick = () => {
@@ -443,8 +456,4 @@
         : k === "algorithms" ? new Set(markersOf("Algorithm").flatMap((m) => m.ids.map((i) => i.split(".")[0]))).size : el.textContent;
     });
   }, () => {});
-
-  let wasOpen = "";
-  try { wasOpen = localStorage.getItem("ppssi-code"); } catch (e) { /* private window */ }
-  if (wasOpen) openDock(true);
 })();

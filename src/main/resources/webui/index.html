@@ -21,7 +21,6 @@
   <header class="topbar">
     <div><div class="crumb" id="crumb"></div><h1 id="pageTitle"></h1></div>
     <div class="top-nav">
-      <button id="viewCode" class="code-btn" aria-expanded="false"><span class="ci" data-icon="code"></span> View code</button>
       <button id="prev" class="ghost">&larr; Back</button>
       <button id="next" class="primary">Next &rarr;</button>
     </div>
@@ -63,14 +62,14 @@
       <div><b data-count="contracts">3</b><span>Solidity smart contracts</span></div>
       <div><b>7</b><span>checks before a certificate is accepted</span></div>
     </div>
-    <h3 class="block-title">What it does, and the code that does it</h3>
+    <h3 class="block-title">What it does</h3>
     <div class="tiles">
-      <button class="tile" data-kind="Technique" data-marker="Cross-domain resolution"><span class="ti" data-icon="globe"></span><b>Cross-domain</b><small>A certificate from one organisation is checked by any other</small><span class="see">Show the code</span></button>
-      <button class="tile" data-kind="Technology" data-marker="W3C DID"><span class="ti" data-icon="id"></span><b>W3C DID &amp; VC</b><small>One common format every organisation can read</small><span class="see">Show the code</span></button>
-      <button class="tile" data-kind="Technology" data-marker="Smart contract (Solidity)"><span class="ti" data-icon="link"></span><b>Trust registry</b><small>Who may issue, and which domain trusts which</small><span class="see">Show the code</span></button>
-      <button class="tile" data-kind="Technique" data-marker="Selective disclosure"><span class="ti" data-icon="lock"></span><b>Selective disclosure</b><small>Only the needed details leave the wallet</small><span class="see">Show the code</span></button>
-      <button class="tile" data-kind="Technique" data-marker="Revocation"><span class="ti" data-icon="ban"></span><b>Revocation</b><small>Lost and wrong certificates are cancelled at once</small><span class="see">Show the code</span></button>
-      <button class="tile" data-kind="Technique" data-marker="Tamper detection"><span class="ti" data-icon="image"></span><b>Photo verification</b><small>Finds edits made to a certificate picture</small><span class="see">Show the code</span></button>
+      <button class="tile" disabled data-kind="Technique" data-marker="Cross-domain resolution"><span class="ti" data-icon="globe"></span><b>Cross-domain</b><small>A certificate from one organisation is checked by any other</small><span class="see code-only">Show the code</span></button>
+      <button class="tile" disabled data-kind="Technology" data-marker="W3C DID"><span class="ti" data-icon="id"></span><b>W3C DID &amp; VC</b><small>One common format every organisation can read</small><span class="see code-only">Show the code</span></button>
+      <button class="tile" disabled data-kind="Technology" data-marker="Smart contract (Solidity)"><span class="ti" data-icon="link"></span><b>Trust registry</b><small>Who may issue, and which domain trusts which</small><span class="see code-only">Show the code</span></button>
+      <button class="tile" disabled data-kind="Technique" data-marker="Selective disclosure"><span class="ti" data-icon="lock"></span><b>Selective disclosure</b><small>Only the needed details leave the wallet</small><span class="see code-only">Show the code</span></button>
+      <button class="tile" disabled data-kind="Technique" data-marker="Revocation"><span class="ti" data-icon="ban"></span><b>Revocation</b><small>Lost and wrong certificates are cancelled at once</small><span class="see code-only">Show the code</span></button>
+      <button class="tile" disabled data-kind="Technique" data-marker="Tamper detection"><span class="ti" data-icon="image"></span><b>Photo verification</b><small>Finds edits made to a certificate picture</small><span class="see code-only">Show the code</span></button>
     </div>
   </section>
 
@@ -179,7 +178,7 @@
   </section>
 
   <!-- 11 Source code -->
-  <section class="page wide" data-title="Source code" data-group="Evaluation" data-icon="code" hidden>
+  <section class="page wide" data-title="Source code" data-group="Evaluation" data-icon="code" data-code-page hidden>
     <div id="sourcePage"></div>
   </section>
 

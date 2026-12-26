@@ -361,7 +361,7 @@
         ${p.contracts.length ? `<div class="sec-title">Smart contracts</div><div>${p.contracts.map((c) => `<span class="chip seen">${c}</span>`).join("")}</div>` : `<div class="sec-title">Smart contracts</div><div class="wf-who">None: off-chain between the two parties</div>`}
         <div class="sec-title">Algorithm</div>
         <button class="alg-link" data-alg-go="P${a.n}"><span class="an">P${a.n}</span>${a.name} ${tag(a.origin)}<span class="arr">&rarr;</span></button>
-        <div class="row-buttons"><button class="primary small" data-phase-code="${p.n}">Show the code</button>
+        <div class="row-buttons"><button class="primary small code-only" data-phase-code="${p.n}">Show the code</button>
         <button class="ghost small" data-go="${PAGE[p.run]}">See it run live &rarr;</button></div>`;
     }
   }
@@ -489,7 +489,7 @@
         <div class="sec-title">Steps</div>
         <ol class="steps">${stepsHtml(b.steps, false, "base")}</ol>
         <div class="vs one"><div><div class="io-k">In PPSSI-CDA</div>${b.ours}</div></div>
-        <div class="sec-title">Implementation</div><div id="algCode"></div>
+        <div class="code-only" id="algImpl"><div class="sec-title">Implementation</div><div id="algCode"></div></div>
         <div class="alg-foot">
           ${b.run ? `<button class="primary small" data-go="${PAGE[b.run]}">See it run live &rarr;</button>` : ""}
         </div>`;
@@ -514,10 +514,11 @@
         <div><div class="io-k">Base paper</div>${a.base}</div>
         <div><div class="io-k">PPSSI-CDA</div>${a.ours}</div>
       </div>
-      <div class="sec-title">Implementation</div><div id="algCode"></div>
+      <div class="code-only" id="algImpl"><div class="sec-title">Implementation</div><div id="algCode"></div></div>
       <div class="alg-foot">
         <button class="primary small" data-go="${PAGE[a.run]}">See it run live &rarr;</button>
       </div>`;
+    window.ppssiAlgorithmCode($("#algCode"), key, $$("#algCard .steps > .st"));
   }
 
   // ------------------------------------------------------------------ wiring

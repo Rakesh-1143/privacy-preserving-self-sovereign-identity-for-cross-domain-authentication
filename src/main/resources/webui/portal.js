@@ -412,10 +412,10 @@
   // ---- blockchain
 
   function renderTx() {
-    $("#txTable").innerHTML = `<tr><th>#</th><th>Time</th><th>Contract</th><th>Function</th><th>Sent by</th><th>Called from</th><th>Arguments</th><th>Result</th><th>ms</th></tr>` +
+    $("#txTable").innerHTML = `<tr><th>#</th><th>Time</th><th>Contract</th><th>Function</th><th>Sent by</th><th class="code-only">Called from</th><th>Arguments</th><th>Result</th><th>ms</th></tr>` +
       (S.transactions.length ? S.transactions.map((x) => `<tr class="${x.ok ? "" : "fail"}"><td>${x.n}</td><td>${time(x.at)}</td><td><b>${esc(x.contract)}</b></td>
         <td class="mono">${esc(x.function)}</td><td>${esc(x.from)}</td>
-        <td>${x.caller ? `<button class="src" data-src="${esc(x.caller.split(".").at(-2))}.java:${x.callerLine}" title="Show the line that sent it">${esc(x.caller.split(".").slice(-2).join("."))}:${x.callerLine}</button>` : ""}</td><td class="mono args">${esc(x.args)}</td>
+        <td class="code-only">${x.caller ? `<button class="src" data-src="${esc(x.caller.split(".").at(-2))}.java:${x.callerLine}" title="Show the line that sent it">${esc(x.caller.split(".").slice(-2).join("."))}:${x.callerLine}</button>` : ""}</td><td class="mono args">${esc(x.args)}</td>
         <td>${x.ok ? '<span class="badge ok">OK</span>' : `<span class="badge bad" title="${esc(x.error)}">REVERTED</span><div class="sub">${esc(x.error)}</div>`}</td><td>${x.ms}</td></tr>`).join("")
         : `<tr><td colspan="9">${empty("No transactions yet.")}</td></tr>`);
   }

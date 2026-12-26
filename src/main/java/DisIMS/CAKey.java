@@ -27,7 +27,7 @@ public class CAKey {
     public void genKeys() {
         // [Algorithm D2.1] CKeyGen: the issuer selects a random secret key alpha
         alpha = pairing.getZr().newRandomElement().getImmutable();
-        // [Algorithm D2.2] CKeyGen: public key mpk_CA = Z = e(g, g)^alpha
+        // [Algorithm D2.2] CKeyGen: the issuer's public key, which anyone can use to check its certificates, Z = e(g, g)^alpha
         Z = pairing.pairing(g, g).powZn(alpha).getImmutable();
     }
 

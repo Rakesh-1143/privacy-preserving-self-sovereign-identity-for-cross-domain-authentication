@@ -193,13 +193,13 @@ public class CredentialPI {
         }
         Element beta = betaU;
         // [Technique] Unlinkability: a new pseudonym for every presentation, so visits cannot be connected
-        // [Algorithm D6.3 P5.3] Show: one-time pseudonym pk_UA = g^(beta * t)
+        // [Algorithm D6.3 P5.3] Show: a one-time public name for this presentation only, pk_UA = g^(beta * t)
         Element sk_U_A = beta.mul(t);
         Element pk_U_A = g.powZn(sk_U_A);
 
         Element x = pairing.getZr().newRandomElement().getImmutable();
         Element d = pairing.getZr().newRandomElement().getImmutable();
-        // [Algorithm D6.4 P5.4] Show: commitments X, Y, D and E
+        // [Algorithm D6.4 P5.4] Show: commit to fresh random values before the challenge is known, X, Y, D and E
         X = W.powZn(x);
         Y = S.powZn(x);
         D = g.powZn(d);
@@ -213,7 +213,7 @@ public class CredentialPI {
                         X, Y, D, E, pk_U_A),
                 context);
         // [Technique] Zero-knowledge proof: s and o prove knowledge of beta without showing beta
-        // [Algorithm P5.6] Show: responses s = x - f * beta and o = d - f * sk_UA
+        // [Algorithm P5.6] Show: answer the challenge without revealing the secret keys, s = x - f * beta and o = d - f * sk_UA
         s = x.add(f.negate().mulZn(beta));
         o = d.add(f.negate().mulZn(sk_U_A));
 
@@ -265,7 +265,7 @@ public class CredentialPI {
         if (!LHS3_5.equals(RHS3_5))
             return false;
 
-        // [Algorithm D7.3] Check: ownership of the pseudonym, W^s * pk_UA^f = X and g^o * pk_UA^f = D
+        // [Algorithm D7.3] Check: does the sender own this credential? W^s * pk_UA^f = X and g^o * pk_UA^f = D
         // Check W
         Element LHS4 = W.powZn(s).mul((pk_U_A).powZn(f));
         // System.out.println("LHS4 = " + LHS4);

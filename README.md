@@ -147,7 +147,7 @@ answer comes only from its 7 checks on the signatures and on what is written in 
 
 | Page | Who uses it | What they do | Code |
 |---|---|---|---|
-| 1. Overview | | the problem, the proposed system and the six features; each feature opens the code that does it | |
+| 1. Overview | | the problem, the proposed system and the six features | |
 | 2. Workflow | | the 7 phases on one diagram of the roles and the 3 smart contracts, **Show the code** for each phase; DisIMS vs PPSSI-CDA table | `design.js` |
 | 3. Algorithms | | the 8 base-paper algorithms (D1-D8) and the 8 PPSSI-CDA algorithms (P1-P8); under each one its real code, with every step linked to its line; **Run all 8** runs D1-D8 live on the original DisIMS classes | `BaseAlgorithms` |
 | 4. Consortium | consortium admin | admits new domains (education, healthcare, finance, government are admitted at start), suspends a domain, sees all organisations; **Load sample network** registers 4 issuers and 2 verifiers through the same actions | `Portal.admitDomain` |
@@ -157,7 +157,7 @@ answer comes only from its 7 checks on the signatures and on what is written in 
 | 8. Verifier | any organisation of any domain | asks for a credential type and only the details it needs (fresh nonce); sees the verdict and every check; checks an uploaded certificate picture | `Verifier.verify`, `Portal.photo` |
 | 9. Attack tests | | the automated test suite (privacy, replay, altered degree, unaccredited issuer, revocation) and a forgery tool that edits a certificate picture and sends it to a verifier | `PPSSIScenario` |
 | 10. Blockchain | | every smart-contract transaction the portals made: contract, function, sender, the line of code that sent it, arguments, result | `LoggingLedger` |
-| 11. Source code | | all the code of the project: files, search, and an index of every technology, technique and algorithm | `CodeCatalog`, `code.js` |
+| 11. Source code (Alt + C) | | all the code of the project: files, search, and an index of every technology, technique and algorithm | `CodeCatalog`, `code.js` |
 
 Credential types (`CredentialCatalog.java`), 19 in all. The value of every field is checked before signing
 (for example, a CGPA above 10 or a date in the future is refused):
@@ -171,12 +171,14 @@ Credential types (`CredentialCatalog.java`), 19 in all. The value of every field
 
 #### Showing the code inside the interface
 
-- **View code** (top right, pages 1 to 10) opens a panel with the methods behind each button of that page, in the
-  order they run. When a button is pressed, the panel moves to its code and shows the time taken and the
-  transactions written, each linked to the line that sent it.
+- The code view is closed when the site opens. **Alt + C** opens it and Alt + C again closes it. (Chrome and Edge on
+  Windows do not use this shortcut.)
+- While it is on, a panel beside the page lists the methods behind each button of that page, in the order they run.
+  When a button is pressed, the panel moves to its code and shows the time taken and the transactions written, each
+  linked to the line that sent it. The Source code page (11) appears in the menu, and the links below appear too.
 - **Verifier checks:** each of the 7 checks links to the line of `Verifier.java` that decided it. The line number is
   recorded while the check runs, so it is always the line that really ran.
-- **Highlighted comments:** the important lines are marked in the code itself, in three colours on the site:
+- **Highlighted comments:** the important lines are marked in the code itself, underlined and in three colours on the site:
   `// [Technology] ...` (teal), `// [Technique] ...` (amber) and `// [Algorithm P6.4] ...` (violet, algorithm P6 step 4).
 - The code shown is packed from `src/main/java` and `contracts/contracts` when the project is compiled, so it is the same
   code that is running. It is read-only. API: `GET /api/code`.

@@ -42,7 +42,7 @@ public final class VCFormat {
      * can never be passed off as a different attribute or credential type.
      */
     public static Element encodeAttribute(String credentialType, String name, String value) {
-        // [Algorithm P4.5] Credential Issuance: a_i = H(type, name, value), so a value cannot move to another field
+        // [Algorithm P4.5] Credential Issuance: hash each attribute with its type and name, so a value cannot move to another field, a_i = H(type, name, value)
         String canonical = new JSONArray(List.of("ppssi-cda/v1", credentialType, name, value)).toString();
         return DisIMSUtiltities.generateZrFromHashOfAttribute(canonical, Curve.pairing());
     }
