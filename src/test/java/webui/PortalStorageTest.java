@@ -98,8 +98,18 @@ public class PortalStorageTest {
         restart(); // while the verifier waits
         assertEquals("VALID", answer(cred));
         String before = p.state().toString();
+        String png = p.handle("certificate", o("credential", cred)).getString("png");
         restart();
         assertTrue("the pages show the same as before", new JSONObject(before).similar(p.state()));
+
+        // a picture downloaded before the restart is drawn the same way after it
+        assertEquals("VALID", checkPicture(png));
+        java.awt.image.BufferedImage img = CertificateImage.read(png);
+        java.awt.Graphics2D g = img.createGraphics();
+        g.setColor(java.awt.Color.BLACK);
+        g.fillRect(img.getWidth() / 2, img.getHeight() / 2, 60, 24);
+        g.dispose();
+        assertEquals("TAMPERED", checkPicture(CertificateImage.toPngBase64(img)));
 
         // a used nonce stays used, and a revocation stays on the ledger
         p.handle("revoke", o("credential", cred, "by", "issuer"));

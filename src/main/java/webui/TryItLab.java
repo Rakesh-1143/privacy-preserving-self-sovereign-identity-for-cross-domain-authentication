@@ -315,8 +315,7 @@ public class TryItLab {
         JSONObject out = new JSONObject().put("ok", true).put("bank", bank == null ? "" : bank.did())
                 .put("width", img.getWidth()).put("height", img.getHeight());
         if (hidden == null) {
-            checks.put(check("security strip", false, img.getWidth() == CertificateImage.W
-                    && img.getHeight() == CertificateImage.H
+            checks.put(check("security strip", false, CertificateImage.certificateSize(img)
                             ? "no signed credential found in the security strip (it was painted over, or the picture was re-saved as JPEG)"
                             : "no signed credential found (picture is " + img.getWidth() + " x " + img.getHeight()
                                     + "; a PPSSI-CDA certificate is " + CertificateImage.W + " x " + CertificateImage.H + ")"));

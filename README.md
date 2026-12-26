@@ -235,7 +235,7 @@ Screenshots are in `docs/screenshots/` (the code view is in `docs/screenshots/co
 
 #### How the certificate photo check works
 
-When the college issues a degree, `CertificateImage` draws the certificate (1200 x 850 PNG) and hides the
+When the college issues a degree, `CertificateImage` draws the certificate (a 1600 x 1132 PNG in landscape or portrait, with a layout for each of the 19 types in `CertificateDesign`) and hides the
 complete signed W3C Verifiable Credential in the lowest bit of each colour of the **security strip** at the
 bottom (compressed, with a CRC). When a picture is uploaded, the bank:
 
@@ -266,11 +266,11 @@ API: `POST /api/try/issue`, `/api/try/verify`, `/api/try/photo` (`{"image":"data
 
 ## Test results (this build)
 
-- Java: 53 tests pass (`mvn test`), including `PortalStorageTest` (restart, deleting, damaged file), `PortalTest`, which runs the portals end to end
+- Java: 56 tests pass (`mvn test`), including `PortalStorageTest` (restart, deleting, damaged file), `PortalTest`, which runs the portals end to end
   (registration, rejected accreditation, all 19 credential types, wrong values refused, trust rules, revocation by issuer
   and holder, picture check), and `CodeCatalogTest`, which checks the code shown on the site: 4 check the original DisIMS algorithms and the new context
   binding, 20 cover the cross-domain features and attacks, 5 run the 12 scenario steps, the server and
-  the issue / verify / tamper / fake-issuer cases, 3 cover the certificate photo check (genuine, edited,
+  the issue / verify / tamper / fake-issuer cases, 6 cover the certificate photo check (genuine, edited,
   unsigned, JPEG copy, fake university, issuer revocation, holder "lost" report), plus the original
   placeholder test.
 - Solidity: 10 tests pass (`npx hardhat test`).
@@ -289,7 +289,8 @@ src/main/java/PPSSI/
   ledger/   Ledger interface, InMemoryLedger (simulation), EthereumLedger (web3j)
   roles/    Consortium, DomainAuthority, Issuer, Holder (wallet), Verifier, VerificationResult
   demo/     PPSSIDemo
-src/main/java/webui/             DemoServer (JDK HTTP server), Portal, DataStore, CredentialCatalog, CodeCatalog, PPSSIScenario, TryItLab, CertificateImage,
+src/main/java/webui/             DemoServer (JDK HTTP server), Portal, DataStore, CredentialCatalog, CodeCatalog, PPSSIScenario, TryItLab,
+                                 CertificateImage, CertificateDesign, CertificateArt, QrCode,
                                  DisIMSScenario (used by compare.html)
 src/main/resources/webui/        index.html, wizard.js, design.js, portal.js, steps.js, panels.js, code.js, wizard.css, style.css,
                                  compare.html + app.js (earlier side-by-side page)

@@ -99,4 +99,64 @@ public class CertificatePhotoTest {
         assertEquals("REVOKED",
                 lab.verifyPhoto(new JSONObject().put("image", second.getString("certificatePng"))).getString("headline"));
     }
+
+    private static JSONObject credential(CredentialCatalog.Type t, JSONObject claims) {
+        return new JSONObject().put("type", new JSONArray().put("VerifiableCredential").put(t.id()))
+                .put("issuer", "did:ppssi:" + t.domain() + ":sample-office").put("id", "urn:uuid:2a75a9fd-7804-4ee5-a8d2-360eed543293")
+                .put("issuanceDate", "2026-12-26T10:42:02Z").put("expirationDate", "2031-12-26T00:00:00Z").put("credentialSubject", claims);
+    }
+
+    /** Every value of every certificate type, painted over as the forgery tool does it, is found and named. */
+    @Test
+    public void everyEditedFieldOfEveryTypeIsCaught() {
+        for (CredentialCatalog.Type t : CredentialCatalog.all()) {
+            JSONObject c = new JSONObject();
+            t.fields().forEach(f -> c.put(f, CredentialCatalog.field(f).example()));
+            JSONObject vc = credential(t, c);
+            BufferedImage original = CertificateImage.issue(vc).image();
+            CertificateImage.Rendered again = CertificateImage.render(new JSONObject(CertificateImage.extract(original)));
+            assertTrue(t.id(), CertificateImage.compare(again, original).isEmpty());
+            for (String f : t.fields()) {
+                BufferedImage img = new BufferedImage(original.getWidth(), original.getHeight(), BufferedImage.TYPE_INT_RGB);
+                Graphics2D g = img.createGraphics();
+                g.drawImage(original, 0, 0, null);
+                java.awt.Rectangle b = again.boxes().get(f);
+                g.setColor(Color.WHITE);
+                g.fill(b);
+                g.setColor(new Color(0x1f2937));
+                g.setFont(new Font(Font.SERIF, Font.BOLD, (int) (b.height * 0.62)));
+                g.drawString("X", b.x + b.width / 2, b.y + b.height * 3 / 4);
+                g.dispose();
+                assertNotNull(CertificateImage.extract(img));
+                assertTrue(t.id() + " " + f, CertificateImage.compare(again, img).stream().anyMatch(x -> x.fields().contains(f)));
+            }
+        }
+    }
+
+    /** The longest values the forms allow stay on the page. */
+    @Test
+    public void longValuesStayOnThePage() {
+        String words = "Sri Venkata Satya Naga Lakshmi Narasimha Subrahmanyeswara Prasad Rao Chowdary Ge";
+        for (CredentialCatalog.Type t : CredentialCatalog.all()) {
+            JSONObject c = new JSONObject();
+            t.fields().forEach(f -> {
+                String kind = CredentialCatalog.field(f).kind();
+                c.put(f, kind.equals("name") || kind.equals("text") ? words : kind.equals("id") ? "A".repeat(40)
+                        : kind.equals("amount") ? "999999999999.99" : CredentialCatalog.field(f).example());
+            });
+            CertificateImage.Rendered r = CertificateImage.render(credential(t, c));
+            java.awt.Rectangle page = new java.awt.Rectangle(30, 30, r.image().getWidth() - 60, r.image().getHeight() - CertificateImage.STRIP - 60);
+            assertEquals(t.id(), t.fields().size(), r.boxes().size());
+            r.boxes().forEach((f, b) -> assertTrue(t.id() + " " + f + b, page.contains(b)));
+        }
+    }
+
+    @Test
+    public void valuesArePrintedTheIndianWay() {
+        assertEquals("1,23,45,678.50", CertificateDesign.grouped("12345678.50"));
+        assertEquals("999", CertificateDesign.grouped("999"));
+        assertEquals("Rupees Four Lakh Eighty Thousand Only", CertificateDesign.inWords("480000"));
+        assertEquals("Rupees One Crore Two Lakh Three Hundred Five and Fifty Paise Only", CertificateDesign.inWords("10200305.5"));
+        assertEquals("14 March 2026", CertificateDesign.day("2026-03-14"));
+    }
 }

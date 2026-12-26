@@ -79,7 +79,8 @@ public final class CodeCatalog {
         files("Ledger", "/source/java/PPSSI/ledger/", "src/main/java/PPSSI/ledger/", "Ledger.java", "InMemoryLedger.java",
                 "EthereumLedger.java");
         files("Web server", "/source/java/webui/", "src/main/java/webui/", "DemoServer.java", "Portal.java", "DataStore.java",
-                "CredentialCatalog.java", "CertificateImage.java", "LoggingLedger.java", "PPSSIScenario.java",
+                "CredentialCatalog.java", "CertificateImage.java", "CertificateDesign.java",
+                "CertificateArt.java", "QrCode.java", "LoggingLedger.java", "PPSSIScenario.java",
                 "BaseAlgorithms.java", "CodeCatalog.java");
         files("Web pages", "/webui/", "src/main/resources/webui/", "index.html", "portal.js", "steps.js", "design.js", "panels.js", "code.js",
                 "wizard.js", "wizard.css");
